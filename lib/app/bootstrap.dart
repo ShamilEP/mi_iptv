@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 
 import '../core/images/image_pipeline.dart';
 import '../core/images/image_pipeline_config.dart';
+import '../core/network/api_config.dart';
+import '../core/network/http_api_client.dart';
 import '../core/network/polling_connectivity_monitor.dart';
 import '../core/oem/android_oem_device_identity_reader.dart';
 import '../core/oem/oem_compatibility.dart';
@@ -38,6 +40,7 @@ Future<void> bootstrap({
         : ImagePipelineConfig.forOem(oem.profile),
   );
   final sessionHost = _sessionHostFor(clientKind);
+  final apiConfig = ApiConfig.resolve(fallback: resolvedEnv.defaultApiBaseUrl);
   final deps = AppDependencies(
     clientKind: clientKind,
     environment: resolvedEnv,
@@ -55,6 +58,9 @@ Future<void> bootstrap({
     mediaPlayer: _mediaPlayerFor(clientKind, oem),
     // TV-052: audio focus / keep-screen-on / HDMI (TV only).
     playbackSessionHost: sessionHost,
+    // CMP-004: HTTPS OpenAPI transport; unit tests keep MemoryApiClient.
+    apiConfig: apiConfig,
+    transportClient: HttpApiClient(config: apiConfig),
   );
   AppDependencies.mount(deps);
   // QA-039 / NFR-004: never stall first paint on airplane mode / DNS hangs.
