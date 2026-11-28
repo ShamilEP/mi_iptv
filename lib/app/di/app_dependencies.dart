@@ -1,14 +1,20 @@
 import '../../core/images/image_pipeline.dart';
 import '../../core/images/image_pipeline_config.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/network/api_client.dart';
+import '../../core/network/api_config.dart';
+import '../../core/network/authenticating_api_client.dart';
 import '../../core/network/connectivity_monitor.dart';
+import '../../core/network/memory_api_client.dart';
 import '../../core/network/memory_connectivity_monitor.dart';
 import '../../core/network/offline_mode_resolver.dart';
+import '../../core/network/openapi/mi_iptv_api_client.dart';
 import '../../core/oem/oem_compatibility.dart';
 import '../../core/persistence/local_media_store.dart';
 import '../../core/persistence/memory_local_media_store.dart';
 import '../../core/storage/memory_secure_storage.dart';
 import '../../core/storage/secure_storage.dart';
+import '../../features/auth/data/network/session_token_refresher.dart';
 import '../../features/auth/data/repositories/secure_session_token_store.dart';
 import '../../features/auth/domain/repositories/session_token_store.dart';
 import '../../features/catalog/data/repositories/in_memory_catalog_repository.dart';
@@ -33,9 +39,9 @@ import '../../features/sync/domain/usecases/resolve_sync_conflict.dart';
 import '../app_environment.dart';
 import '../client_kind.dart';
 
-/// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-005 / CMP-006 /
-/// CMP-008 / TV-007 / TV-008 / TV-010 / TV-011 / TV-012 / TV-050 / TV-052 /
-/// TV-054).
+/// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
+/// CMP-006 / CMP-008 / TV-007 / TV-008 / TV-010 / TV-011 / TV-012 / TV-050 /
+/// TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
 /// (and later surface adapters) differ. No third-party DI until approved.
@@ -55,6 +61,9 @@ import '../client_kind.dart';
 /// [playbackSession] defaults to memory host; TV [bootstrap] injects Android
 /// audio-focus / keep-screen-on / HDMI host (TV-052).
 /// [playbackRetry] wraps [mediaPlayer] with capped exponential backoff (TV-054).
+/// [transportClient] defaults to [MemoryApiClient] for unit tests; device
+/// [bootstrap] injects [HttpApiClient]. Auth interceptor + refresh wrap that
+/// transport into [apiClient] / [api] (CMP-004).
 final class AppDependencies {
   factory AppDependencies({
     required ClientKind clientKind,
@@ -78,6 +87,10 @@ final class AppDependencies {
     PlaybackRetryCoordinator? playbackRetry,
     PlaybackRetryPolicy retryPolicy = PlaybackRetryPolicy.defaults,
     ResolveSyncConflict syncConflictResolver = const ResolveSyncConflict(),
+    ApiConfig? apiConfig,
+    ApiClient? transportClient,
+    ApiClient? apiClient,
+    MiIptvApiClient? api,
   }) {
     final storage = secureStorage ?? MemorySecureStorage();
     final player = mediaPlayer ?? MemoryMediaPlayerController();
@@ -100,6 +113,21 @@ final class AppDependencies {
     final sessionHost = playbackSessionHost ?? MemoryPlaybackSessionHost();
     final locales =
         localeController ?? LocaleController(store: mediaStore);
+    final tokens = sessionTokenStore ?? SecureSessionTokenStore(storage);
+    final resolvedApiConfig = apiConfig ??
+        ApiConfig.resolve(fallback: environment.defaultApiBaseUrl);
+    final transport = transportClient ?? MemoryApiClient();
+    final refreshApi = MiIptvApiClient(transport);
+    final authenticating = AuthenticatingApiClient(
+      inner: transport,
+      tokenSource: StoreAccessTokenSource(tokens),
+      tokenRefresher: StoreSessionTokenRefresher(
+        store: tokens,
+        refreshClient: refreshApi,
+      ),
+    );
+    final resolvedClient = apiClient ?? authenticating;
+    final resolvedApi = api ?? MiIptvApiClient(resolvedClient);
     return AppDependencies._(
       clientKind: clientKind,
       environment: environment,
@@ -108,8 +136,7 @@ final class AppDependencies {
       syncRepository: syncRepository ??
           InMemorySyncRepository(conflictResolver: syncConflictResolver),
       secureStorage: storage,
-      sessionTokenStore:
-          sessionTokenStore ?? SecureSessionTokenStore(storage),
+      sessionTokenStore: tokens,
       pairingSecureStore:
           pairingSecureStore ?? SecurePairingStore(storage),
       sourceCredentialStore:
@@ -131,6 +158,9 @@ final class AppDependencies {
           PlaybackSessionCoordinator(player: player, host: sessionHost),
       playbackRetry: playbackRetry ??
           PlaybackRetryCoordinator(player: player, policy: retryPolicy),
+      apiConfig: resolvedApiConfig,
+      apiClient: resolvedClient,
+      api: resolvedApi,
     );
   }
 
@@ -156,6 +186,9 @@ final class AppDependencies {
     required this.playbackSessionHost,
     required this.playbackSession,
     required this.playbackRetry,
+    required this.apiConfig,
+    required this.apiClient,
+    required this.api,
   });
 
   final ClientKind clientKind;
@@ -179,6 +212,9 @@ final class AppDependencies {
   final PlaybackSessionHost playbackSessionHost;
   final PlaybackSessionCoordinator playbackSession;
   final PlaybackRetryCoordinator playbackRetry;
+  final ApiConfig apiConfig;
+  final ApiClient apiClient;
+  final MiIptvApiClient api;
 
   static AppDependencies? _mounted;
 

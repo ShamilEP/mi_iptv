@@ -36,4 +36,13 @@ enum AppEnvironment {
         AppEnvironment.qa => '.qa',
         AppEnvironment.prod => '',
       };
+
+  /// Default HTTPS API origin for this environment (CMP-004).
+  ///
+  /// Override at bootstrap with `--dart-define=API_BASE_URL=https://...`.
+  Uri get defaultApiBaseUrl => switch (this) {
+        AppEnvironment.dev => Uri.parse('https://api.dev.mi-iptv.local'),
+        AppEnvironment.qa => Uri.parse('https://api.qa.mi-iptv.local'),
+        AppEnvironment.prod => Uri.parse('https://api.mi-iptv.local'),
+      };
 }

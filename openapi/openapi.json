@@ -1,0 +1,5329 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Mi IPTV Backend API",
+    "version": "1.0.0",
+    "description": "Mi IPTV Backend API — **MVP OpenAPI v1 freeze (BE-003 / ADR-010 Package A)** with cross-cutting conventions (BE-005 / ADR-011). Public REST under /api/v1; /health is the ALB probe; /realtime is the authenticated WSS upgrade. Errors use ErrorEnvelope; list pages use cursor pagination; sync writes require clientEventId; responses echo x-trace-id; timestamps are UTC with server clock authoritative. EPG is Release 1 and omitted. Favorites live under /sync/favorites."
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Liveness / readiness probe",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics/qoe": {
+      "get": {
+        "operationId": "scrapeQoeMetrics",
+        "summary": "Scrape aggregated QoE metrics for Grafana",
+        "description": "Prometheus text exposition of anonymous QoE aggregates (BE-091 / NFR-008 / Infra §4.2). Gauges are P50/P95 time-to-first-frame and rebuffer duration by app version, device, and network, plus stream error rate per source provider. Hourly series use a hour label. No session or account identifiers. Public like /health so Prometheus can scrape it; restrict at the load balancer when the API is internet-facing.",
+        "tags": [
+          "diagnostics"
+        ],
+        "parameters": [
+          {
+            "name": "windowHours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 168,
+              "default": 24
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prometheus text exposition",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "# TYPE mi_iptv_qoe_ttff_ms gauge\nmi_iptv_qoe_ttff_ms{quantile=\"0.5\",app_version=\"1.2.0\",device=\"Shield\",network=\"wifi\"} 1200\n"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid windowHours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "register",
+        "summary": "Create an account and issue a device-bound session",
+        "description": "Validates email and password policy (≥8 chars, 1 number, 1 special), creates the account, seeds the MVP default profile (BE-029), and returns tokens. Duplicate email returns 409 AUTH_EMAIL_CONFLICT so the client can offer login (US-01 / BE-020). deviceId is required for Security §2.2 session binding (same as login). Registration is rate-limited to 5 attempts / 15 minutes per IP and per email (SEC-013) to mitigate US-01 enumeration.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Account created and session issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing/invalid input or password policy violation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email already registered — client should offer login",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Registration abuse lockout (per IP or email)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the lockout window expires",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRateLimitError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Authenticate with email and password",
+        "description": "Binds the session to deviceId. Wrong email and wrong password return the same AUTH_INVALID error. After 5 failed attempts per IP or account in 15 minutes, returns 429 with Retry-After (BE-028).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid email or password (uniform)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Brute-force lockout (per IP or account)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the lockout window expires",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthRateLimitError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "refresh",
+        "summary": "Rotate refresh token and issue a new access JWT",
+        "description": "Marks the presented refresh token as used, returns a new access + refresh pair in the same family. Reuse of a spent token revokes the family.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rotated session tokens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid, revoked, expired, or reused refresh token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account inactive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Revoke the current device session (or all sessions)",
+        "description": "Places the access JWT jti on the Redis deny-list and revokes refresh tokens for the device. Set allSessions=true to close every account session (Security §2.2 / BE-025).",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session(s) revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/export": {
+      "get": {
+        "operationId": "exportAccountData",
+        "summary": "Export account-owned data (privacy-safe)",
+        "description": "Returns account, profiles, devices, sources, favorites, and playback without secrets (NFR-006 / Security §6 / BE-013). Omits password hashes, tokens, push tokens, and source credential ciphertext.",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account data export",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDataExport"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account": {
+      "delete": {
+        "operationId": "deleteAccount",
+        "summary": "Delete the account and cascade tenant data",
+        "description": "Revokes all access/refresh tokens, then hard-deletes the account and cascaded profiles, sources, devices, and sync data (BE-013 / NFR-006).",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles": {
+      "get": {
+        "operationId": "listProfiles",
+        "summary": "List profiles for the account",
+        "description": "Returns all profiles for the authenticated account (BE-036 / FR-022).",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProfilePublic"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createProfile",
+        "summary": "Create a profile",
+        "description": "Creates a profile up to the household limit (BE-036 / FR-022).",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePublic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Profile limit reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "operationId": "listSources",
+        "summary": "List account IPTV sources",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Sprint 0 stand-in for JWT account scope"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Source list (credentials masked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SourcePublic"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSource",
+        "summary": "Add an M3U or Xtream source",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSourceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created (credentials masked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sources/{id}": {
+      "patch": {
+        "operationId": "updateSource",
+        "summary": "Edit, prioritize, or deactivate a source",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSourceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated (credentials masked)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePublic"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSource",
+        "summary": "Delete (tombstone) a source",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/api/v1/sources/{id}/test": {
+      "post": {
+        "operationId": "testSource",
+        "summary": "Connectivity-check an IPTV source",
+        "description": "Probes M3U playlist fetch/parse or Xtream player_api auth. Returns a classified reason without clearing user input.",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connectivity check succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTestResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Connectivity check failed with classified reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTestResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices": {
+      "get": {
+        "operationId": "listDevices",
+        "summary": "List linked devices for the account",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active devices (push tokens never returned)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DevicePublic"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/register": {
+      "post": {
+        "operationId": "registerDevice",
+        "summary": "Register a TV or Companion device",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/companion-status": {
+      "post": {
+        "operationId": "notifyCompanionStatus",
+        "summary": "Push companion status fallback (FCM / APNs)",
+        "description": "Sends basic status notifications (connected, disconnected, pairing_error) to companion devices that have a push token and no open realtime socket (BE-081 / SRS §9).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotifyCompanionStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Fallback evaluated; sent count may be zero when sockets are open or tokens missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyCompanionStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing account context"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}": {
+      "delete": {
+        "operationId": "unlinkDevice",
+        "summary": "Unlink (revoke) a device",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unlinked"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}/heartbeat": {
+      "post": {
+        "operationId": "deviceHeartbeat",
+        "summary": "Update device last_seen_at (optional push token refresh)",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "pushToken": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Heartbeat accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePublic"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync/playback-state": {
+      "post": {
+        "operationId": "upsertPlaybackState",
+        "summary": "Upsert playback progress (offline-first sync)",
+        "description": "Idempotent via clientEventId. Applies syncVersion optimistic concurrency, server-clock LWW, and a 60s max-position window unless forceReset is true (ADR-005 / BE-061).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Sprint 0 stand-in for active profile context"
+          },
+          {
+            "name": "x-device-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Sprint 0 stand-in for JWT deviceId claim"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertPlaybackStateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Decision applied or idempotent replay (accepted may be false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpsertPlaybackStateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or domain validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing account/profile/device context headers"
+          }
+        }
+      }
+    },
+    "/api/v1/sync/events": {
+      "post": {
+        "operationId": "acceptBatchedSyncEvents",
+        "summary": "Accept batched offline sync events",
+        "description": "Drains the client outbox: array of playback_state and favorite writes with size limit (max 100) and per-event clientEventId idempotency (BE-067 / SRS §7).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-device-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBatchedSyncEventsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Per-event decisions applied or idempotently replayed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptBatchedSyncEventsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid batch envelope, size limit exceeded, or event payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing account/profile/device context headers"
+          }
+        }
+      }
+    },
+    "/api/v1/sync/favorites": {
+      "get": {
+        "operationId": "listFavorites",
+        "summary": "List favorites for the active profile",
+        "description": "Returns non-deleted favorites scoped to x-profile-id, ordered by sortOrder then createdAt (BE-063).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Sprint 0 stand-in for active profile context"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active favorites for the profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FavoritePublic"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing account/profile context headers"
+          }
+        }
+      },
+      "post": {
+        "operationId": "setFavorite",
+        "summary": "Add or remove a favorite (offline-first sync)",
+        "description": "Idempotent via clientEventId. Always accepts; marks resolvedBy=lww on concurrent syncVersion mismatch. Optional sortOrder and type (ADR-005 / BE-063).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-device-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFavoriteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Write applied or idempotent replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetFavoriteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload or domain validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing account/profile/device context headers"
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}": {
+      "get": {
+        "operationId": "getProfile",
+        "summary": "Get one profile",
+        "description": "Returns a single profile owned by the account (BE-036).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePublic"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateProfile",
+        "summary": "Update a profile",
+        "description": "Partial update including optional isDefault promotion (BE-036).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePublic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteProfile",
+        "summary": "Delete a profile",
+        "description": "Deletes a profile and cascades favorites/progress. Refuses last profile (BE-036).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "deleted",
+                    "profileId"
+                  ],
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "profileId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Last remaining profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync/playback-history": {
+      "get": {
+        "operationId": "listPlaybackHistory",
+        "summary": "List playback progress/history for a profile",
+        "description": "Returns progress/history rows scoped to x-profile-id (BE-036).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Sprint 0 stand-in for JWT account scope"
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Profile scope"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PlaybackHistoryItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing context headers"
+          },
+          "404": {
+            "description": "Profile not found for account"
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}/pin": {
+      "put": {
+        "operationId": "setParentalPin",
+        "summary": "Set or clear parental PIN",
+        "description": "Stores Argon2id hash of a 4–8 digit PIN; never returns the PIN or hash (BE-037 / FR-023).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetParentalPinRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile (pinConfigured only)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePublic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid PIN shape",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Auth or currentPin failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}/verify-pin": {
+      "post": {
+        "operationId": "verifyParentalPin",
+        "summary": "Verify parental PIN",
+        "description": "Verifies PIN with Redis throttling (5 failures / 15 minutes) (BE-037).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pin"
+                ],
+                "properties": {
+                  "pin": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "verified",
+                    "profileId"
+                  ],
+                  "properties": {
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "profileId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid PIN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile or PIN not set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Throttled",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds until retry"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}/restrictions": {
+      "patch": {
+        "operationId": "updateProfileRestrictions",
+        "summary": "Update kid/parental content restrictions",
+        "description": "Sets kidMode, maxRating, and source allow/deny lists (BE-037).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRestrictionsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfilePublic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}/history": {
+      "get": {
+        "operationId": "listWatchHistory",
+        "summary": "List watch history for a profile",
+        "description": "FR-021 / BE-105 history view, separate from Continue Watching (sync/playback-history). Returns empty items when privacy is off.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchHistoryList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "recordWatchHistory",
+        "summary": "Append a watch history entry",
+        "description": "Records a history row when privacy allows (BE-105). Does not mutate playback_states.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWatchHistoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchHistoryItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "History privacy disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearWatchHistory",
+        "summary": "Clear watch history for a profile",
+        "description": "Deletes history rows only; Continue Watching / playback_states are unchanged (BE-105).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cleared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClearWatchHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profiles/{id}/privacy": {
+      "get": {
+        "operationId": "getWatchHistoryPrivacy",
+        "summary": "Get watch history privacy toggle",
+        "description": "FR-021 privacy setting for the profile (BE-105).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Privacy settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchHistoryPrivacy"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateWatchHistoryPrivacy",
+        "summary": "Update watch history privacy toggle",
+        "description": "Enable or disable history recording/listing for the profile (BE-105).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWatchHistoryPrivacyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated privacy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchHistoryPrivacy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync/settings": {
+      "get": {
+        "operationId": "getProfileSettings",
+        "summary": "Get syncable profile settings",
+        "description": "Returns syncable settings payload for a profile (BE-106 / SRS §7). Non-syncable keys are omitted.",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileSettingsPublic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "upsertProfileSettings",
+        "summary": "Upsert syncable profile settings",
+        "description": "Merges syncable fields with favorites-style LWW conflict rules (always accept; resolvedBy=lww on base mismatch). Idempotent via clientEventId.",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-profile-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-device-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertProfileSettingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Write result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpsertProfileSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Profile not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "requestPasswordReset",
+        "summary": "Request a password-reset email",
+        "description": "Sends a single-use, short-lived reset token by email when the account exists. Response is always 202 to avoid email enumeration (BE-026).",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPasswordResetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted (email sent only if the account exists)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestPasswordResetResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/reset-password/confirm": {
+      "post": {
+        "operationId": "confirmPasswordReset",
+        "summary": "Confirm password reset with token",
+        "description": "Sets a new password using a valid reset token and invalidates existing sessions (ADR-010 / BE-026).",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmPasswordResetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password updated; sessions revoked"
+          },
+          "400": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/channels": {
+      "get": {
+        "operationId": "listCatalogChannels",
+        "summary": "List normalized live channels",
+        "description": "Merged user sources + proprietary catalog with optional filters and pagination (BE-050).",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Channel page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/vod": {
+      "get": {
+        "operationId": "listCatalogVod",
+        "summary": "List VOD home rows / carousels",
+        "description": "Home rows by type, source, and genre (BE-051).",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "vod_movie",
+                "vod_series"
+              ]
+            }
+          },
+          {
+            "name": "genre",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sourceId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "VOD rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/search": {
+      "get": {
+        "operationId": "searchCatalog",
+        "summary": "Search catalog by title, channel, or genre",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Search hits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/items/{id}": {
+      "get": {
+        "operationId": "getCatalogItem",
+        "summary": "Content detail",
+        "description": "Canonical item with synopsis, artwork, duration, and stream metadata (FR-012 / ADR-010). Never returns clear source credentials.",
+        "tags": [
+          "catalog"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Item detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItemDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync/state": {
+      "get": {
+        "operationId": "getSyncState",
+        "summary": "Pull sync deltas by change_seq cursor",
+        "description": "Returns playback_state, favorite, and source deltas with change_seq > cursor (ADR-005 / ADR-009). Sources are metadata-only (no credentials). If cursor < tombstoneFloor, clients must full-resync.",
+        "tags": [
+          "sync"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Last applied account change_seq (default 0)",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Delta page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncStateResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cursor behind tombstone floor — full resync required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncFullResyncRequired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/{id}/send-to-tv": {
+      "post": {
+        "operationId": "sendToTv",
+        "summary": "Send content to a target TV",
+        "description": "Path {id} is the sender device; body targetDeviceId is the TV (ADR-008). Offline TVs queue play for 5 minutes.",
+        "tags": [
+          "devices"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "x-device-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Sender device id (must match authenticated device)",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendToTvRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted (delivered or queued)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendToTvResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/qoe": {
+      "post": {
+        "operationId": "ingestQoeEvents",
+        "summary": "Ingest anonymous QoE telemetry",
+        "description": "Batch QoE events (FR-029). telemetryOptIn false discards the batch and remembers opt-out for that anonymous session until a later request sets true (BE-093 / NFR-006). Store anonymous session ids only (SEC-040).",
+        "tags": [
+          "diagnostics"
+        ],
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestQoeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted (or no-op when opt-out)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestQoeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagnostics/network": {
+      "get": {
+        "operationId": "networkDiagnostics",
+        "summary": "Lightweight network latency probe",
+        "description": "Supports the client diagnostics screen (FR-028 / BE-092).",
+        "tags": [
+          "diagnostics"
+        ],
+        "responses": {
+          "200": {
+            "description": "Server timestamp for RTT measurement",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkDiagnosticsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/realtime": {
+      "get": {
+        "operationId": "realtimeHandshake",
+        "summary": "Authenticated WebSocket upgrade (WSS)",
+        "description": "Primary realtime transport (ADR-007 / PRD-027). Clients upgrade this HTTP GET to WebSocket with JWT access token and deviceId (query or header). Per-device channels, heartbeat, reconnect/resume, and connection limits are enforced by BE-077. Not SSE. Push (FCM/APNs) is fallback only when no socket is open.",
+        "tags": [
+          "realtime"
+        ],
+        "parameters": [
+          {
+            "name": "access_token",
+            "in": "query",
+            "required": false,
+            "description": "JWT access token when the client cannot set Upgrade Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "deviceId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Bearer access JWT (preferred over query token)"
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching Protocols — WebSocket session established"
+          },
+          "401": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Client error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Connection limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SourcePublic": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "uriRef",
+          "priority",
+          "enabled",
+          "status",
+          "statusReason",
+          "syncVersion",
+          "credentialsConfigured",
+          "username",
+          "password",
+          "token"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "m3u",
+              "xtream",
+              "proprietary"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "uriRef": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last connectivity classification from POST /test"
+          },
+          "syncVersion": {
+            "type": "integer"
+          },
+          "credentialsConfigured": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "null"
+          },
+          "password": {
+            "type": "null"
+          },
+          "token": {
+            "type": "null"
+          }
+        }
+      },
+      "SourceTestResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "reason",
+          "message",
+          "source"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unreachable",
+              "auth_failed",
+              "invalid_playlist",
+              "timeout"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourcePublic"
+          }
+        }
+      },
+      "CreateSourceRequest": {
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "uriRef"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "m3u",
+              "xtream"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "uriRef": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "credentials": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "UpdateSourceRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "uriRef": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "false deactivates without deleting"
+          },
+          "credentials": {
+            "type": "object",
+            "properties": {
+              "username": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "DevicePublic": {
+        "type": "object",
+        "required": [
+          "id",
+          "deviceType",
+          "platform",
+          "name",
+          "model",
+          "appVersion",
+          "osVersion",
+          "pushTokenConfigured",
+          "pairedAt",
+          "lastSeenAt",
+          "connectionStatus"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceType": {
+            "type": "string",
+            "enum": [
+              "tv",
+              "companion"
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android_tv",
+              "android",
+              "ios"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "osVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pushTokenConfigured": {
+            "type": "boolean"
+          },
+          "pairedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "connectionStatus": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline"
+            ],
+            "description": "Live WSS presence (BE-076). Independent of lastSeenAt HTTP heartbeat."
+          }
+        }
+      },
+      "RegisterDeviceRequest": {
+        "type": "object",
+        "required": [
+          "deviceType",
+          "platform"
+        ],
+        "properties": {
+          "deviceType": {
+            "type": "string",
+            "enum": [
+              "tv",
+              "companion"
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android_tv",
+              "android",
+              "ios"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "appVersion": {
+            "type": "string"
+          },
+          "osVersion": {
+            "type": "string"
+          },
+          "pushToken": {
+            "type": "string"
+          }
+        }
+      },
+      "NotifyCompanionStatusRequest": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "disconnected",
+              "pairing_error"
+            ]
+          },
+          "subjectDeviceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Related TV or companion id (audit data only)"
+          }
+        }
+      },
+      "NotifyCompanionStatusAttempt": {
+        "type": "object",
+        "required": [
+          "deviceId",
+          "platform",
+          "skippedBecauseSocketOpen",
+          "skippedBecauseNoToken",
+          "channel",
+          "accepted"
+        ],
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "skippedBecauseSocketOpen": {
+            "type": "boolean"
+          },
+          "skippedBecauseNoToken": {
+            "type": "boolean"
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fcm",
+                  "apns",
+                  "noop"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "accepted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotifyCompanionStatusResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "sent",
+          "attempted"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "disconnected",
+              "pairing_error"
+            ]
+          },
+          "sent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "attempted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotifyCompanionStatusAttempt"
+            }
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "deviceId"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "description": "Must satisfy Security §2.1 (≥8 chars, 1 number, 1 special)"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Device that owns the refresh session (BE-023 / Security §2.2)"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "deviceId"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Device that owns the refresh session (BE-023)"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "accessToken",
+          "refreshToken",
+          "expiresIn"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Access token TTL in seconds",
+            "example": 3600
+          }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": [
+          "refreshToken"
+        ],
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "description": "Opaque refresh token from login or prior rotation"
+          }
+        }
+      },
+      "RefreshResponse": {
+        "type": "object",
+        "required": [
+          "accountId",
+          "accessToken",
+          "refreshToken",
+          "expiresIn"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Rotated refresh token; previous token is spent"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Access token TTL in seconds",
+            "example": 3600
+          }
+        }
+      },
+      "AuthError": {
+        "type": "object",
+        "required": [
+          "error",
+          "code"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "description": "Auth error body; compatible with ErrorEnvelope (BE-005)."
+      },
+      "AuthRateLimitError": {
+        "type": "object",
+        "required": [
+          "error",
+          "code",
+          "retryAfter"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "AUTH_RATE_LIMITED"
+            ]
+          },
+          "retryAfter": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Seconds until retry is allowed"
+          }
+        }
+      },
+      "LogoutRequest": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "Access JWT when Authorization header is unavailable"
+          },
+          "allSessions": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, revoke every device session for the account"
+          },
+          "allDevices": {
+            "type": "boolean",
+            "default": false,
+            "description": "Alias of allSessions"
+          }
+        }
+      },
+      "LogoutResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "scope"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "device",
+              "account"
+            ]
+          }
+        }
+      },
+      "DeleteAccountResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          }
+        }
+      },
+      "AccountExportAccount": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role",
+          "status",
+          "lastLoginAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AccountExportProfile": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "avatar",
+          "language",
+          "region",
+          "isDefault",
+          "autoplay",
+          "subtitlePrefs",
+          "restrictions",
+          "createdAt",
+          "updatedAt",
+          "pinConfigured",
+          "historyEnabled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "autoplay": {
+            "type": "boolean"
+          },
+          "subtitlePrefs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "restrictions": {
+            "$ref": "#/components/schemas/ParentalRestrictions"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pinConfigured": {
+            "type": "boolean"
+          },
+          "historyEnabled": {
+            "type": "boolean",
+            "description": "FR-021 watch history privacy toggle"
+          }
+        }
+      },
+      "ProfilePublic": {
+        "$ref": "#/components/schemas/AccountExportProfile"
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "description": "BCP-47 language tag"
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoplay": {
+            "type": "boolean"
+          },
+          "subtitlePrefs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AccountExportDevice": {
+        "type": "object",
+        "required": [
+          "id",
+          "deviceType",
+          "platform",
+          "name",
+          "model",
+          "appVersion",
+          "osVersion",
+          "pushTokenConfigured",
+          "pairedAt",
+          "lastSeenAt",
+          "revokedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceType": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "appVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "osVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pushTokenConfigured": {
+            "type": "boolean"
+          },
+          "pairedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "AccountExportFavorite": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FavoritePublic"
+          },
+          {
+            "type": "object",
+            "required": [
+              "profileId"
+            ],
+            "properties": {
+              "profileId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ]
+      },
+      "AccountExportPlayback": {
+        "type": "object",
+        "required": [
+          "profileId",
+          "contentId",
+          "sourceId",
+          "positionSec",
+          "durationSec",
+          "completed",
+          "syncVersion",
+          "changeSeq",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "positionSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "syncVersion": {
+            "type": "integer"
+          },
+          "changeSeq": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AccountDataExport": {
+        "type": "object",
+        "required": [
+          "exportedAt",
+          "account",
+          "profiles",
+          "devices",
+          "sources",
+          "favorites",
+          "playbackStates",
+          "watchHistory"
+        ],
+        "properties": {
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "account": {
+            "$ref": "#/components/schemas/AccountExportAccount"
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountExportProfile"
+            }
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountExportDevice"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourcePublic"
+            }
+          },
+          "favorites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountExportFavorite"
+            }
+          },
+          "playbackStates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountExportPlayback"
+            }
+          },
+          "watchHistory": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/WatchHistoryItem"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "profileId"
+                  ],
+                  "properties": {
+                    "profileId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "UpsertPlaybackStateRequest": {
+        "type": "object",
+        "required": [
+          "clientEventId",
+          "contentId",
+          "position",
+          "completed",
+          "syncVersion"
+        ],
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable across retries (idempotency key)"
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Playback position in seconds"
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Content duration in seconds"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Last sync_version observed by the client (baseVersion)"
+          },
+          "forceReset": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, wins over the 60s max-position window"
+          },
+          "clientReportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Informational only; never used for LWW"
+          }
+        }
+      },
+      "SyncConflictReport": {
+        "type": "object",
+        "required": [
+          "resolved",
+          "notice",
+          "entity",
+          "operation",
+          "resolvedBy"
+        ],
+        "description": "Present when resolvedBy is not accepted so clients can show the non-intrusive Sync Conflict notice (BE-065 / FR-034).",
+        "properties": {
+          "resolved": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "notice": {
+            "type": "string",
+            "enum": [
+              "Sync Conflict"
+            ]
+          },
+          "entity": {
+            "type": "string",
+            "enum": [
+              "playback_state",
+              "favorite",
+              "source",
+              "setting"
+            ]
+          },
+          "operation": {
+            "type": "string",
+            "enum": [
+              "upsert",
+              "delete",
+              "reset"
+            ]
+          },
+          "resolvedBy": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "lww",
+              "max_position",
+              "force_reset"
+            ]
+          }
+        }
+      },
+      "UpsertPlaybackStateResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "accepted",
+          "currentVersion",
+          "serverTimestamp",
+          "resolvedBy",
+          "conflict"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "serverTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedBy": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "lww",
+              "max_position",
+              "force_reset"
+            ]
+          },
+          "changeSeq": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Account change_seq when accepted; null when rejected"
+          },
+          "conflict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SyncConflictReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "FavoritePublic": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "type",
+          "sortOrder",
+          "syncVersion",
+          "changeSeq",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "vod"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "syncVersion": {
+            "type": "integer"
+          },
+          "changeSeq": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SetFavoriteRequest": {
+        "type": "object",
+        "required": [
+          "clientEventId",
+          "itemId",
+          "action",
+          "syncVersion"
+        ],
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Stable across retries (idempotency key)"
+          },
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "add",
+              "remove"
+            ]
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Last sync_version observed by the client (baseVersion)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "vod"
+            ],
+            "description": "Optional client metadata; defaults to vod on create"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "description": "Optional explicit sort position; preserves existing when omitted"
+          },
+          "clientReportedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Informational only; never used for LWW"
+          }
+        }
+      },
+      "SetFavoriteResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "accepted",
+          "currentVersion",
+          "serverTimestamp",
+          "resolvedBy",
+          "conflict"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "serverTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedBy": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "lww",
+              "max_position",
+              "force_reset"
+            ]
+          },
+          "changeSeq": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "conflict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SyncConflictReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AcceptBatchedSyncEventsRequest": {
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "oneOf": [
+                {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "entity"
+                      ],
+                      "properties": {
+                        "entity": {
+                          "type": "string",
+                          "enum": [
+                            "playback_state"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/UpsertPlaybackStateRequest"
+                    }
+                  ]
+                },
+                {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "entity"
+                      ],
+                      "properties": {
+                        "entity": {
+                          "type": "string",
+                          "enum": [
+                            "favorite"
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/SetFavoriteRequest"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "BatchedSyncEventResult": {
+        "type": "object",
+        "required": [
+          "entity",
+          "clientEventId",
+          "accepted",
+          "currentVersion",
+          "serverTimestamp",
+          "resolvedBy",
+          "conflict"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "enum": [
+              "playback_state",
+              "favorite"
+            ]
+          },
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "serverTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedBy": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "lww",
+              "max_position",
+              "force_reset"
+            ]
+          },
+          "changeSeq": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "conflict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SyncConflictReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AcceptBatchedSyncEventsResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "results"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK"
+            ]
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchedSyncEventResult"
+            }
+          }
+        }
+      },
+      "CreateProfileRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string",
+            "description": "BCP-47 language tag"
+          },
+          "region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoplay": {
+            "type": "boolean"
+          },
+          "subtitlePrefs": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PlaybackHistoryItem": {
+        "type": "object",
+        "required": [
+          "contentId",
+          "sourceId",
+          "positionSec",
+          "durationSec",
+          "completed",
+          "syncVersion",
+          "updatedAt"
+        ],
+        "properties": {
+          "contentId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "positionSec": {
+            "type": "number"
+          },
+          "durationSec": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "syncVersion": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ParentalRestrictions": {
+        "type": "object",
+        "required": [
+          "kidMode",
+          "maxRating",
+          "allowedSourceIds",
+          "blockedSourceIds"
+        ],
+        "properties": {
+          "kidMode": {
+            "type": "boolean"
+          },
+          "maxRating": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowedSourceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockedSourceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SetParentalPinRequest": {
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "4–8 digit PIN, or null to clear"
+          },
+          "currentPin": {
+            "type": "string",
+            "description": "Required when a PIN is already configured"
+          }
+        }
+      },
+      "UpdateProfileRestrictionsRequest": {
+        "type": "object",
+        "properties": {
+          "kidMode": {
+            "type": "boolean"
+          },
+          "maxRating": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowedSourceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockedSourceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "WatchHistoryItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "contentId",
+          "sourceId",
+          "positionSec",
+          "durationSec",
+          "completed",
+          "watchedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "positionSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "watchedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WatchHistoryList": {
+        "type": "object",
+        "required": [
+          "historyEnabled",
+          "items"
+        ],
+        "properties": {
+          "historyEnabled": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WatchHistoryItem"
+            }
+          }
+        }
+      },
+      "RecordWatchHistoryRequest": {
+        "type": "object",
+        "required": [
+          "contentId"
+        ],
+        "properties": {
+          "contentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "positionSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "watchedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClearWatchHistoryResponse": {
+        "type": "object",
+        "required": [
+          "cleared",
+          "deletedCount"
+        ],
+        "properties": {
+          "cleared": {
+            "type": "boolean",
+            "const": true
+          },
+          "deletedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "WatchHistoryPrivacy": {
+        "type": "object",
+        "required": [
+          "profileId",
+          "historyEnabled"
+        ],
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "historyEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateWatchHistoryPrivacyRequest": {
+        "type": "object",
+        "required": [
+          "historyEnabled"
+        ],
+        "properties": {
+          "historyEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProfileSettingsPublic": {
+        "type": "object",
+        "required": [
+          "profileId",
+          "payload",
+          "syncVersion",
+          "changeSeq",
+          "updatedAt"
+        ],
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "changeSeq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpsertProfileSettingsRequest": {
+        "type": "object",
+        "required": [
+          "clientEventId",
+          "syncVersion",
+          "payload"
+        ],
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "syncVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Only syncable keys are persisted (autoplay, subtitlePrefs, language, region, historyEnabled, restrictions)."
+          },
+          "clientReportedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpsertProfileSettingsResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "accepted",
+          "currentVersion",
+          "serverTimestamp",
+          "resolvedBy",
+          "changeSeq",
+          "conflict",
+          "settings"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "OK"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "serverTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedBy": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "lww",
+              "max_position",
+              "force_reset"
+            ]
+          },
+          "changeSeq": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "conflict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SyncConflictReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ProfileSettingsPublic"
+          }
+        }
+      },
+      "RequestPasswordResetRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        }
+      },
+      "RequestPasswordResetResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted"
+            ]
+          }
+        }
+      },
+      "ConfirmPasswordResetRequest": {
+        "type": "object",
+        "required": [
+          "token",
+          "newPassword"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8
+          }
+        }
+      },
+      "CatalogListResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogItemSummary"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "description": "Catalog list page following CursorPage (items + nextCursor)."
+      },
+      "CatalogItemSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "vod_movie",
+              "vod_series",
+              "episode"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "artwork": {
+            "$ref": "#/components/schemas/CatalogArtwork"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "CatalogArtwork": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "poster": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "banner": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          }
+        }
+      },
+      "CatalogItemDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "vod_movie",
+              "vod_series",
+              "episode"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "synopsis": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationSec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "artwork": {
+            "$ref": "#/components/schemas/CatalogArtwork"
+          },
+          "genres": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogStreamRef"
+            }
+          }
+        }
+      },
+      "CatalogStreamRef": {
+        "type": "object",
+        "required": [
+          "sourceId",
+          "protocol"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "hls",
+              "dash",
+              "ts"
+            ]
+          },
+          "priority": {
+            "type": "integer"
+          }
+        }
+      },
+      "SyncStateResponse": {
+        "type": "object",
+        "required": [
+          "changes",
+          "nextCursor",
+          "serverTimestamp"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SyncDeltaChange"
+            }
+          },
+          "nextCursor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "truncated": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SyncDeltaChange": {
+        "type": "object",
+        "required": [
+          "entity",
+          "seq",
+          "deleted",
+          "payload"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "entity": {
+            "type": "string",
+            "enum": [
+              "playback_state",
+              "favorite",
+              "source"
+            ]
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "SyncFullResyncRequired": {
+        "type": "object",
+        "required": [
+          "code",
+          "tombstoneFloor"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "SYNC_FULL_RESYNC_REQUIRED"
+            ]
+          },
+          "tombstoneFloor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "SendToTvRequest": {
+        "type": "object",
+        "required": [
+          "targetDeviceId",
+          "contentId",
+          "sourceId",
+          "action"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "targetDeviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contentId": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "play"
+            ]
+          },
+          "startPositionSec": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SendToTvResponse": {
+        "type": "object",
+        "required": [
+          "commandId",
+          "status",
+          "expiresAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "commandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "delivered"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IngestQoeRequest": {
+        "type": "object",
+        "required": [
+          "anonymousSessionId",
+          "events"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "anonymousSessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "telemetryOptIn": {
+            "type": "boolean",
+            "default": true,
+            "description": "Client consent flag. false discards the batch and opts this anonymousSessionId out until a later request sends true. Omitted stores events unless that session already opted out."
+          },
+          "appVersion": {
+            "type": "string"
+          },
+          "deviceModel": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "description": "Client network label (wifi, ethernet, cellular). Not an IP address."
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/QoeEvent"
+            }
+          }
+        }
+      },
+      "QoeEvent": {
+        "type": "object",
+        "required": [
+          "sourceProvider"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sourceProvider": {
+            "type": "string"
+          },
+          "timeToFirstFrameMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rebufferEventsCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rebufferDurationMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "streamErrorsCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "IngestQoeResponse": {
+        "type": "object",
+        "required": [
+          "accepted"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skippedOptOut": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NetworkDiagnosticsResponse": {
+        "type": "object",
+        "required": [
+          "serverTimestamp"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "serverTimestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": [
+          "error",
+          "code"
+        ],
+        "description": "Canonical JSON error body (BE-005 / ADR-011). Specializations may add fields (e.g. retryAfter).",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Human-readable message; never secrets"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable code"
+          },
+          "traceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Same value as response header x-trace-id when included in body"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Safe structured hints only"
+          }
+        }
+      },
+      "CursorPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "description": "Canonical cursor page (BE-005). Concrete list schemas (e.g. CatalogListResponse) follow this shape.",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {}
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque cursor for the next page; null when exhausted"
+          }
+        }
+      }
+    },
+    "parameters": {
+      "XTraceId": {
+        "name": "x-trace-id",
+        "in": "header",
+        "required": false,
+        "description": "Optional client correlation id. Server echoes or generates; always returned on the response (BE-005).",
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "PageCursor": {
+        "name": "cursor",
+        "in": "query",
+        "required": false,
+        "description": "Opaque pagination cursor; omit or empty to start (BE-005).",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "PageLimit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size (resource-specific default and max; BE-005).",
+        "schema": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "auth",
+      "description": "Account authentication and password reset"
+    },
+    {
+      "name": "account",
+      "description": "Account export and deletion"
+    },
+    {
+      "name": "profiles",
+      "description": "Profiles, parental controls, watch history"
+    },
+    {
+      "name": "sources",
+      "description": "IPTV source registry"
+    },
+    {
+      "name": "catalog",
+      "description": "Normalized channels, VOD, search, detail"
+    },
+    {
+      "name": "sync",
+      "description": "Offline-first sync (playback, favorites, settings, sources delta)"
+    },
+    {
+      "name": "devices",
+      "description": "Device registry, heartbeat, send-to-TV, companion status"
+    },
+    {
+      "name": "diagnostics",
+      "description": "QoE and network diagnostics"
+    },
+    {
+      "name": "realtime",
+      "description": "WebSocket companion↔TV control (ADR-007)"
+    },
+    {
+      "name": "ops",
+      "description": "Operational probes"
+    }
+  ]
+}
