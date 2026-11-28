@@ -46,9 +46,14 @@ def looks_client_implementable(task: Task) -> tuple[bool, str]:
 
 
 def active_claim(tasks_by_id: dict[str, Task]) -> Task | None:
-    """Return the first In progress or In review task, if any."""
+    """Return the first in-scope In progress or In review task, if any.
+
+    Out-of-scope sheets (Product / Backend / Infra) must not block client selection.
+    """
     for status in (TaskStatus.IN_PROGRESS.value, TaskStatus.IN_REVIEW.value):
         for task in tasks_by_id.values():
+            if task.sheet not in IN_SCOPE_SHEETS:
+                continue
             if task.status == status:
                 return task
     return None

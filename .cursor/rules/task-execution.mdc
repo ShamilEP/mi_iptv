@@ -6,12 +6,14 @@ alwaysApply: true
 # Task execution policy
 
 ## Source of truth
-- Tracker: `task-tracker/MiIPTV_Project_Task_Tracker.xlsx` (gitignored; local only)
+- Canonical tracker (OneDrive): `C:\Users\shami\OneDrive\Documents\Projects\Mi IPTV\MiIPTV_Project_Task_Tracker.xlsx`
+- Local gitignored mirror: `task-tracker/MiIPTV_Project_Task_Tracker.xlsx` (kept in sync via `sync-shared` / shared writes)
 - Adapter CLI: `tool/task_tracker/cli.py` (OpenPyXL; preserve formulas)
 - Excel status labels only: `Not started` | `In progress` | `In review` | `Blocked` | `Done`
 - Never write SCREAMING_SNAKE tokens (`REVIEW`, `DONE`, …) into cells
 - Never modify rows already `Done`
 - Editable columns only: Status, Owner, Est. (pts), Notes
+- Align client + backend mirrors with: `cli.py sync-shared`
 
 ## Scope (Option A)
 May select from sheets: **Android TV**, **Companion**, **Design**, **QA**, **Security** — and only when the work is implementable in this Flutter client repo.

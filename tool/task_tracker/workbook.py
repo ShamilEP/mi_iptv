@@ -26,13 +26,32 @@ from models import (
     WORKSTREAM_SHEETS,
     Task,
 )
+from paths import CLIENT_MIRROR, SHARED_WORKBOOK
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_WORKBOOK = REPO_ROOT / "task-tracker" / "MiIPTV_Project_Task_Tracker.xlsx"
+
+def _prefer_workbook() -> Path:
+    """Prefer the newest available copy; OneDrive when it is ahead or sole copy."""
+    shared_ok = SHARED_WORKBOOK.is_file()
+    client_ok = CLIENT_MIRROR.is_file()
+    if shared_ok and client_ok:
+        # After a successful sync-shared, mirrors are authoritative when newer
+        # than a locked/stale OneDrive file.
+        if CLIENT_MIRROR.stat().st_mtime_ns >= SHARED_WORKBOOK.stat().st_mtime_ns:
+            return CLIENT_MIRROR
+        return SHARED_WORKBOOK
+    if client_ok:
+        return CLIENT_MIRROR
+    if shared_ok:
+        return SHARED_WORKBOOK
+    return CLIENT_MIRROR
+
+
+# Canonical shared tracker (OneDrive) when writable; else local mirror.
+DEFAULT_WORKBOOK = _prefer_workbook()
 
 
 def resolve_workbook_path(path: str | Path | None = None) -> Path:
-    resolved = Path(path) if path else DEFAULT_WORKBOOK
+    resolved = Path(path) if path is not None else _prefer_workbook()
     if not resolved.is_file():
         raise FileNotFoundError(f"Task tracker workbook not found: {resolved}")
     return resolved
