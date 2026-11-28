@@ -14,7 +14,9 @@ if str(_SYS_DIR) not in sys.path:
     sys.path.insert(0, str(_SYS_DIR))
 
 from models import TaskStatus  # noqa: E402
+from paths import BACKEND_MIRROR, CLIENT_MIRROR, SHARED_WORKBOOK  # noqa: E402
 from selection import select_next_task  # noqa: E402
+from sync_shared import mirror_shared_to_repos, sync_shared_workbooks  # noqa: E402
 from updates import (  # noqa: E402
     TrackerUpdateError,
     append_note,
@@ -114,6 +116,81 @@ def _save(workbook, path: Path, *, dry_run: bool) -> None:
         return
     workbook.save(path)
     print(f"Saved: {path}")
+    # Keep local mirrors aligned when writing the canonical shared workbook.
+    try:
+        if path.resolve() == SHARED_WORKBOOK.resolve() and SHARED_WORKBOOK.is_file():
+            mirror_shared_to_repos()
+            print(f"Mirrored to: {CLIENT_MIRROR}")
+            print(f"Mirrored to: {BACKEND_MIRROR}")
+    except OSError as exc:
+        print(f"Warning: could not mirror shared workbook: {exc}", file=sys.stderr)
+
+
+def cmd_sync_shared(args: argparse.Namespace) -> int:
+    try:
+        result = sync_shared_workbooks(
+            shared_path=Path(args.shared),
+            client_path=Path(args.client),
+            backend_path=Path(args.backend),
+            dry_run=args.dry_run,
+        )
+    except (FileNotFoundError, OSError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    payload = {
+        "shared": str(result.shared_path),
+        "client_mirror": str(result.client_mirror),
+        "backend_mirror": str(result.backend_mirror),
+        "backup": str(result.backup_path) if result.backup_path else None,
+        "dry_run": result.dry_run,
+        "shared_write_ok": result.shared_write_ok,
+        "shared_write_error": result.shared_write_error,
+        "change_count": len(result.changes),
+        "status_upgrades_by_sheet": result.status_upgrades_by_sheet,
+        "changes": [
+            {
+                "id": c.task_id,
+                "sheet": c.sheet,
+                "field": c.field,
+                "before": c.before,
+                "after": c.after,
+                "source": c.source,
+            }
+            for c in result.changes[: args.limit]
+        ],
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return 0
+
+    mode = "DRY-RUN" if result.dry_run else "SYNC"
+    print(f"{mode}: shared={result.shared_path}")
+    if result.backup_path:
+        print(f"Backup: {result.backup_path}")
+    print(f"Changes: {len(result.changes)}")
+    for sheet, count in sorted(result.status_upgrades_by_sheet.items()):
+        print(f"  status updates [{sheet}]: {count}")
+    for change in result.changes[: args.limit]:
+        print(
+            f"  {change.task_id:10} | {change.sheet:12} | {change.field:8} | "
+            f"{change.before!r} -> {change.after!r} (from {change.source})"
+        )
+    if len(result.changes) > args.limit:
+        print(f"  ... {len(result.changes) - args.limit} more")
+    if not result.dry_run:
+        print(f"Mirrored to: {result.client_mirror}")
+        print(f"Mirrored to: {result.backend_mirror}")
+        if result.shared_write_ok:
+            print("Shared OneDrive write: ok")
+        else:
+            print(
+                "Shared OneDrive write: FAILED "
+                "(mirrors updated; close Excel / unlock OneDrive, then re-run sync-shared)"
+            )
+            if result.shared_write_error:
+                print(f"  reason: {result.shared_write_error}")
+    return 0
 
 
 def cmd_claim(args: argparse.Namespace) -> int:
@@ -233,6 +310,21 @@ def build_parser() -> argparse.ArgumentParser:
     note_cmd.add_argument("note")
     note_cmd.add_argument("--dry-run", action="store_true")
     note_cmd.set_defaults(func=cmd_append_note)
+
+    sync_cmd = sub.add_parser(
+        "sync-shared",
+        help=(
+            "Merge client + backend mirrors into the OneDrive canonical workbook, "
+            "then copy shared back to both mirrors"
+        ),
+    )
+    sync_cmd.add_argument("--shared", default=str(SHARED_WORKBOOK))
+    sync_cmd.add_argument("--client", default=str(CLIENT_MIRROR))
+    sync_cmd.add_argument("--backend", default=str(BACKEND_MIRROR))
+    sync_cmd.add_argument("--dry-run", action="store_true")
+    sync_cmd.add_argument("--json", action="store_true")
+    sync_cmd.add_argument("--limit", type=int, default=50)
+    sync_cmd.set_defaults(func=cmd_sync_shared)
 
     return parser
 

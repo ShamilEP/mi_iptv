@@ -20,13 +20,20 @@ if (-not (Test-Path $venv)) { python -m venv $venv }
 $py = "$venv\Scripts\python.exe"
 ```
 
-CLI:
+CLI (defaults to the OneDrive canonical workbook when present):
 
 ```powershell
-& $py tool\task_tracker\cli.py --workbook task-tracker\MiIPTV_Project_Task_Tracker.xlsx <command>
+$wb = "C:\Users\shami\OneDrive\Documents\Projects\Mi IPTV\MiIPTV_Project_Task_Tracker.xlsx"
+& $py tool\task_tracker\cli.py --workbook $wb <command>
 ```
 
-Commands: `list-ready`, `show <ID>`, `claim <ID>`, `set-status <ID> "<Status>" [--note "..."]`, `append-note <ID> "..."`.
+Before starting a fresh execution cycle after Backend/Infra work elsewhere, align mirrors:
+
+```powershell
+& $py tool\task_tracker\cli.py sync-shared
+```
+
+Commands: `list-ready`, `show <ID>`, `claim <ID>`, `set-status <ID> "<Status>" [--note "..."]`, `append-note <ID> "..."`, `sync-shared`.
 Use `--dry-run` on mutating commands when probing.
 
 ## Path A — Execute one task (`/execute-next-task`)
