@@ -93,6 +93,13 @@ final class DriftLocalMediaStore implements LocalMediaStore {
   }
 
   @override
+  Future<void> removePlaybackProgress(String contentId) async {
+    await (_db.delete(_db.playbackProgressRows)
+          ..where((t) => t.contentId.equals(contentId)))
+        .go();
+  }
+
+  @override
   Future<void> replaceFavorites(List<FavoriteEntry> favorites) async {
     final rows = favorites
         .map(
@@ -136,6 +143,13 @@ final class DriftLocalMediaStore implements LocalMediaStore {
   }
 
   @override
+  Future<void> removeFavorite(String contentId) async {
+    await (_db.delete(_db.favoriteRows)
+          ..where((t) => t.contentId.equals(contentId)))
+        .go();
+  }
+
+  @override
   Future<void> replaceSources(List<CachedSource> sources) async {
     final rows = sources
         .map(
@@ -170,6 +184,12 @@ final class DriftLocalMediaStore implements LocalMediaStore {
           ),
         )
         .toList(growable: false);
+  }
+
+  @override
+  Future<void> removeSource(String sourceId) async {
+    await (_db.delete(_db.sourceRows)..where((t) => t.sourceId.equals(sourceId)))
+        .go();
   }
 
   @override
