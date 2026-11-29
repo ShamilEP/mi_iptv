@@ -8,6 +8,7 @@ import '../core/l10n/app_string_catalog.dart';
 import '../core/l10n/app_string_key.dart';
 import '../core/l10n/locale_controller.dart';
 import '../core/theme/theme.dart';
+import '../features/devices/presentation/companion/realtime_lifecycle_binder.dart';
 import '../features/player/presentation/playback_session_lifecycle_binder.dart';
 import 'client_kind.dart';
 import 'di/app_dependencies.dart';
@@ -98,6 +99,13 @@ class _MiIptvAppState extends State<MiIptvApp> {
         Widget built = child ?? const SizedBox.shrink();
         if (_isCompanion) {
           built = CompanionAccessibleScope(child: built);
+          if (AppDependencies.isMounted) {
+            // CMP-033: mobile OSs suspend sockets — reconnect on foreground.
+            built = RealtimeLifecycleBinder(
+              client: AppDependencies.instance.realtime,
+              child: built,
+            );
+          }
         } else if (AppDependencies.isMounted) {
           // TV-052: forward app background/foreground to session coordinator.
           built = PlaybackSessionLifecycleBinder(

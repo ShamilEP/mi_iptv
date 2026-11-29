@@ -7,6 +7,9 @@ import '../core/images/image_pipeline_config.dart';
 import '../core/network/api_config.dart';
 import '../core/network/http_api_client.dart';
 import '../core/network/polling_connectivity_monitor.dart';
+import '../core/network/realtime/io_websocket_realtime_client.dart';
+import '../features/auth/data/network/session_token_refresher.dart';
+import '../features/auth/data/repositories/secure_session_token_store.dart';
 import '../core/oem/android_oem_device_identity_reader.dart';
 import '../core/oem/oem_compatibility.dart';
 import '../core/persistence/drift/app_database.dart';
@@ -41,11 +44,14 @@ Future<void> bootstrap({
   );
   final sessionHost = _sessionHostFor(clientKind);
   final apiConfig = ApiConfig.resolve(fallback: resolvedEnv.defaultApiBaseUrl);
+  final secureStorage = FlutterSecureStorageAdapter();
+  final sessionTokens = SecureSessionTokenStore(secureStorage);
   final deps = AppDependencies(
     clientKind: clientKind,
     environment: resolvedEnv,
     // CMP-005 / TV-008: Keystore/Keychain; unit tests inject memory.
-    secureStorage: FlutterSecureStorageAdapter(),
+    secureStorage: secureStorage,
+    sessionTokenStore: sessionTokens,
     // TV-007: durable SQLite via Drift; unit tests keep MemoryLocalMediaStore.
     localMediaStore: DriftLocalMediaStore(mediaDb),
     // TV-010: DNS polling probe (no connectivity_plus until approved).
@@ -61,6 +67,11 @@ Future<void> bootstrap({
     // CMP-004: HTTPS OpenAPI transport; unit tests keep MemoryApiClient.
     apiConfig: apiConfig,
     transportClient: HttpApiClient(config: apiConfig),
+    // CMP-033: authenticated WSS realtime (memory in unit tests).
+    realtime: IoWebSocketRealtimeClient(
+      apiConfig: apiConfig,
+      tokenSource: StoreAccessTokenSource(sessionTokens),
+    ),
   );
   AppDependencies.mount(deps);
   // QA-039 / NFR-004: never stall first paint on airplane mode / DNS hangs.
