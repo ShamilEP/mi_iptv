@@ -40,15 +40,18 @@ import '../../features/player/domain/services/playback_retry_policy.dart';
 import '../../features/player/domain/services/playback_session_coordinator.dart';
 import '../../features/sources/data/repositories/secure_source_credential_store.dart';
 import '../../features/sources/domain/repositories/source_credential_store.dart';
+import '../../features/sync/data/gateways/api_sync_remote_gateway.dart';
 import '../../features/sync/data/repositories/in_memory_sync_repository.dart';
+import '../../features/sync/domain/repositories/sync_remote_gateway.dart';
 import '../../features/sync/domain/repositories/sync_repository.dart';
+import '../../features/sync/domain/services/offline_sync_engine.dart';
 import '../../features/sync/domain/usecases/resolve_sync_conflict.dart';
 import '../app_environment.dart';
 import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
-/// CMP-006 / CMP-008 / CMP-033 / TV-007 / TV-008 / TV-010 / TV-011 / TV-012 /
-/// TV-050 / TV-052 / TV-054).
+/// CMP-006 / CMP-008 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
+/// TV-012 / TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
 /// (and later surface adapters) differ. No third-party DI until approved.
@@ -73,6 +76,8 @@ import '../client_kind.dart';
 /// transport into [apiClient] / [api] (CMP-004 / TV-006).
 /// [realtime] defaults to [MemoryRealtimeClient] for unit tests; device
 /// [bootstrap] injects [IoWebSocketRealtimeClient] (CMP-033).
+/// [offlineSyncEngine] defaults to [OfflineSyncEngine] over [ApiSyncRemoteGateway]
+/// (TV-009); tests may inject a memory remote gateway.
 final class AppDependencies {
   factory AppDependencies({
     required ClientKind clientKind,
@@ -97,6 +102,8 @@ final class AppDependencies {
     PlaybackRetryCoordinator? playbackRetry,
     PlaybackRetryPolicy retryPolicy = PlaybackRetryPolicy.defaults,
     ResolveSyncConflict syncConflictResolver = const ResolveSyncConflict(),
+    SyncRemoteGateway? syncRemoteGateway,
+    OfflineSyncEngine? offlineSyncEngine,
     ApiConfig? apiConfig,
     ApiClient? transportClient,
     ApiClient? apiClient,
@@ -140,6 +147,14 @@ final class AppDependencies {
     final resolvedClient = apiClient ?? authenticating;
     final resolvedApi = api ?? MiIptvApiClient(resolvedClient);
     final devices = devicesRepository ?? ApiDevicesRepository(resolvedApi);
+    final syncRemote =
+        syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
+    final syncEngine = offlineSyncEngine ??
+        OfflineSyncEngine(
+          store: mediaStore,
+          remote: syncRemote,
+          conflictResolver: syncConflictResolver,
+        );
     return AppDependencies._(
       clientKind: clientKind,
       environment: environment,
@@ -147,6 +162,8 @@ final class AppDependencies {
       syncConflictResolver: syncConflictResolver,
       syncRepository: syncRepository ??
           InMemorySyncRepository(conflictResolver: syncConflictResolver),
+      syncRemoteGateway: syncRemote,
+      offlineSyncEngine: syncEngine,
       secureStorage: storage,
       sessionTokenStore: tokens,
       pairingSecureStore:
@@ -193,6 +210,8 @@ final class AppDependencies {
     required this.catalogRepository,
     required this.syncRepository,
     required this.syncConflictResolver,
+    required this.syncRemoteGateway,
+    required this.offlineSyncEngine,
     required this.secureStorage,
     required this.sessionTokenStore,
     required this.pairingSecureStore,
@@ -224,6 +243,8 @@ final class AppDependencies {
   final CatalogRepository catalogRepository;
   final SyncRepository syncRepository;
   final ResolveSyncConflict syncConflictResolver;
+  final SyncRemoteGateway syncRemoteGateway;
+  final OfflineSyncEngine offlineSyncEngine;
   final SecureStorage secureStorage;
   final SessionTokenStore sessionTokenStore;
   final PairingSecureStore pairingSecureStore;

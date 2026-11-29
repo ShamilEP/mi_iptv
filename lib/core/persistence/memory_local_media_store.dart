@@ -68,6 +68,11 @@ final class MemoryLocalMediaStore implements LocalMediaStore {
       );
 
   @override
+  Future<void> removePlaybackProgress(String contentId) async {
+    _playback.remove(contentId);
+  }
+
+  @override
   Future<void> replaceFavorites(List<FavoriteEntry> favorites) async {
     _favorites
       ..clear()
@@ -82,6 +87,11 @@ final class MemoryLocalMediaStore implements LocalMediaStore {
   }
 
   @override
+  Future<void> removeFavorite(String contentId) async {
+    _favorites.remove(contentId);
+  }
+
+  @override
   Future<void> replaceSources(List<CachedSource> sources) async {
     _sources
       ..clear()
@@ -91,6 +101,11 @@ final class MemoryLocalMediaStore implements LocalMediaStore {
   @override
   Future<List<CachedSource>> loadSources() async =>
       List<CachedSource>.unmodifiable(_sources.values.toList(growable: false));
+
+  @override
+  Future<void> removeSource(String sourceId) async {
+    _sources.remove(sourceId);
+  }
 
   @override
   Future<void> upsertSetting(CachedSetting setting) async {

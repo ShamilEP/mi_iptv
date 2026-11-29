@@ -1,4 +1,4 @@
-/// Pending multi-device sync mutation waiting for network (TV-007 / NFR-011).
+/// Pending multi-device sync mutation waiting for network (TV-007 / TV-009).
 enum SyncOutboxEntityKind {
   favorite,
   playbackProgress,
@@ -19,6 +19,7 @@ final class SyncOutboxEntry {
     this.attempts = 0,
   });
 
+  /// Stable [clientEventId] for idempotent retries (OpenAPI uuid).
   final String id;
   final SyncOutboxEntityKind entityKind;
   final SyncOutboxOperation operation;

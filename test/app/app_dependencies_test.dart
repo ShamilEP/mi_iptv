@@ -16,7 +16,9 @@ import 'package:mi_iptv/features/devices/data/repositories/local_linked_tv_statu
 import 'package:mi_iptv/features/player/data/adapters/memory_media_player_controller.dart';
 import 'package:mi_iptv/features/player/domain/services/playback_retry_coordinator.dart';
 import 'package:mi_iptv/features/player/domain/services/playback_session_coordinator.dart';
+import 'package:mi_iptv/features/sync/data/gateways/api_sync_remote_gateway.dart';
 import 'package:mi_iptv/features/sync/data/repositories/in_memory_sync_repository.dart';
+import 'package:mi_iptv/features/sync/domain/services/offline_sync_engine.dart';
 import 'package:mi_iptv/features/sync/domain/usecases/resolve_sync_conflict.dart';
 
 void main() {
@@ -45,6 +47,8 @@ void main() {
     expect(tv.catalogRepository, isA<InMemoryCatalogRepository>());
     expect(tv.syncRepository, isA<InMemorySyncRepository>());
     expect(tv.syncConflictResolver, isA<ResolveSyncConflict>());
+    expect(tv.syncRemoteGateway, isA<ApiSyncRemoteGateway>());
+    expect(tv.offlineSyncEngine, isA<OfflineSyncEngine>());
     expect(tv.secureStorage, isNotNull);
     expect(tv.sessionTokenStore, isNotNull);
     expect(tv.pairingSecureStore, isNotNull);

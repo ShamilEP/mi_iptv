@@ -19,12 +19,15 @@ abstract interface class LocalMediaStore {
   Future<void> upsertPlaybackProgress(PlaybackProgress progress);
   Future<PlaybackProgress?> loadPlaybackProgress(String contentId);
   Future<List<PlaybackProgress>> loadAllPlaybackProgress();
+  Future<void> removePlaybackProgress(String contentId);
 
   Future<void> replaceFavorites(List<FavoriteEntry> favorites);
   Future<List<FavoriteEntry>> loadFavorites();
+  Future<void> removeFavorite(String contentId);
 
   Future<void> replaceSources(List<CachedSource> sources);
   Future<List<CachedSource>> loadSources();
+  Future<void> removeSource(String sourceId);
 
   Future<void> upsertSetting(CachedSetting setting);
   Future<CachedSetting?> loadSetting(String key);

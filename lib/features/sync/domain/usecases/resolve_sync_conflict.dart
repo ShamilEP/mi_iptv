@@ -12,8 +12,8 @@ final class ResolveSyncConflict {
     this.playbackShortWindow = defaultPlaybackShortWindow,
   });
 
-  /// Sprint 0 tunable default; Product may change the window without changing rules.
-  static const Duration defaultPlaybackShortWindow = Duration(seconds: 30);
+  /// Aligns with BE-061 / OpenAPI (60s max-position window).
+  static const Duration defaultPlaybackShortWindow = Duration(seconds: 60);
 
   final Duration playbackShortWindow;
 
