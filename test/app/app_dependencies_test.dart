@@ -6,6 +6,7 @@ import 'package:mi_iptv/core/images/image_pipeline.dart';
 import 'package:mi_iptv/core/network/authenticating_api_client.dart';
 import 'package:mi_iptv/core/network/memory_connectivity_monitor.dart';
 import 'package:mi_iptv/core/network/openapi/mi_iptv_api_client.dart';
+import 'package:mi_iptv/core/network/realtime/memory_realtime_client.dart';
 import 'package:mi_iptv/core/oem/oem_compatibility.dart';
 import 'package:mi_iptv/core/persistence/memory_local_media_store.dart';
 import 'package:mi_iptv/features/catalog/data/repositories/in_memory_catalog_repository.dart';
@@ -65,6 +66,7 @@ void main() {
     expect(tv.playbackRetry, isA<PlaybackRetryCoordinator>());
     expect(tv.apiClient, isA<AuthenticatingApiClient>());
     expect(tv.api, isA<MiIptvApiClient>());
+    expect(tv.realtime, isA<MemoryRealtimeClient>());
 
     AppDependencies.mount(AppDependencies(clientKind: ClientKind.companion));
     final companion = AppDependencies.instance;
@@ -74,6 +76,7 @@ void main() {
     expect(companion.mediaPlayer, isA<MemoryMediaPlayerController>());
     expect(companion.playbackRetry, isA<PlaybackRetryCoordinator>());
     expect(companion.api, isA<MiIptvApiClient>());
+    expect(companion.realtime, isA<MemoryRealtimeClient>());
   });
 
   test('instance throws before mount', () {

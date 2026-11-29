@@ -9,6 +9,8 @@ import '../../core/network/memory_api_client.dart';
 import '../../core/network/memory_connectivity_monitor.dart';
 import '../../core/network/offline_mode_resolver.dart';
 import '../../core/network/openapi/mi_iptv_api_client.dart';
+import '../../core/network/realtime/memory_realtime_client.dart';
+import '../../core/network/realtime/realtime_client.dart';
 import '../../core/oem/oem_compatibility.dart';
 import '../../core/persistence/local_media_store.dart';
 import '../../core/persistence/memory_local_media_store.dart';
@@ -45,8 +47,8 @@ import '../app_environment.dart';
 import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
-/// CMP-006 / CMP-008 / TV-007 / TV-008 / TV-010 / TV-011 / TV-012 / TV-050 /
-/// TV-052 / TV-054).
+/// CMP-006 / CMP-008 / CMP-033 / TV-007 / TV-008 / TV-010 / TV-011 / TV-012 /
+/// TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
 /// (and later surface adapters) differ. No third-party DI until approved.
@@ -69,6 +71,8 @@ import '../client_kind.dart';
 /// [transportClient] defaults to [MemoryApiClient] for unit tests; device
 /// [bootstrap] injects [HttpApiClient]. Auth interceptor + refresh wrap that
 /// transport into [apiClient] / [api] (CMP-004).
+/// [realtime] defaults to [MemoryRealtimeClient] for unit tests; device
+/// [bootstrap] injects [IoWebSocketRealtimeClient] (CMP-033).
 final class AppDependencies {
   factory AppDependencies({
     required ClientKind clientKind,
@@ -97,6 +101,7 @@ final class AppDependencies {
     ApiClient? transportClient,
     ApiClient? apiClient,
     MiIptvApiClient? api,
+    RealtimeClient? realtime,
   }) {
     final storage = secureStorage ?? MemorySecureStorage();
     final player = mediaPlayer ?? MemoryMediaPlayerController();
@@ -178,6 +183,7 @@ final class AppDependencies {
       apiConfig: resolvedApiConfig,
       apiClient: resolvedClient,
       api: resolvedApi,
+      realtime: realtime ?? MemoryRealtimeClient(),
     );
   }
 
@@ -210,6 +216,7 @@ final class AppDependencies {
     required this.apiConfig,
     required this.apiClient,
     required this.api,
+    required this.realtime,
   });
 
   final ClientKind clientKind;
@@ -240,6 +247,7 @@ final class AppDependencies {
   final ApiConfig apiConfig;
   final ApiClient apiClient;
   final MiIptvApiClient api;
+  final RealtimeClient realtime;
 
   static AppDependencies? _mounted;
 
