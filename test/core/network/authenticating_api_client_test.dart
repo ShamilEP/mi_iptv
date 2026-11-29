@@ -5,37 +5,34 @@ import 'package:mi_iptv/core/network/authenticating_api_client.dart';
 import 'package:mi_iptv/core/network/memory_api_client.dart';
 
 void main() {
-  group('AuthenticatingApiClient', () {
-    test('attaches Bearer access token when requiresAuth', () async {
-      final inner = MemoryApiClient()
+  group('AuthenticatingApiClient (TV-006)', () {
+    test('attaches Bearer access token when requiresAuth is true', () async {
+      final transport = MemoryApiClient()
         ..enqueue(const ApiResponse(statusCode: 200, body: {'ok': true}));
       final client = AuthenticatingApiClient(
-        inner: inner,
+        inner: transport,
         tokenSource: _FixedTokenSource('access-1'),
-        tokenRefresher: _NoRefresh(),
+        tokenRefresher: _FixedRefresher(null),
       );
 
       await client.send(
         const ApiRequest(method: 'GET', path: '/api/v1/devices'),
       );
 
-      expect(inner.requests, hasLength(1));
-      expect(
-        inner.requests.single.headers['authorization'],
-        'Bearer access-1',
-      );
+      final auth = transport.requests.single.headers['authorization'];
+      expect(auth, 'Bearer access-1');
     });
 
-    test('skips Bearer and refresh for unauthenticated routes', () async {
-      final inner = MemoryApiClient()
-        ..enqueue(const ApiResponse(statusCode: 401, body: {'code': 'NO'}));
-      var refreshed = false;
+    test('skips Bearer and refresh when requiresAuth is false', () async {
+      final transport = MemoryApiClient()
+        ..enqueue(const ApiResponse(statusCode: 401, body: {'error': 'no'}));
+      var refreshCalls = 0;
       final client = AuthenticatingApiClient(
-        inner: inner,
+        inner: transport,
         tokenSource: _FixedTokenSource('access-1'),
-        tokenRefresher: _CallbackRefresh(() async {
-          refreshed = true;
-          return 'new';
+        tokenRefresher: _CountingRefresher(() {
+          refreshCalls++;
+          return null;
         }),
       );
 
@@ -48,13 +45,12 @@ void main() {
       );
 
       expect(response.statusCode, 401);
-      expect(inner.requests, hasLength(1));
-      expect(inner.requests.single.headers.containsKey('authorization'), isFalse);
-      expect(refreshed, isFalse);
+      expect(transport.requests.single.headers.containsKey('authorization'), isFalse);
+      expect(refreshCalls, 0);
     });
 
     test('refreshes once on 401 and retries with new access token', () async {
-      final inner = MemoryApiClient()
+      final transport = MemoryApiClient()
         ..enqueue(
           const ApiResponse(
             statusCode: 401,
@@ -62,10 +58,14 @@ void main() {
           ),
         )
         ..enqueue(const ApiResponse(statusCode: 200, body: {'items': []}));
+      var refreshCalls = 0;
       final client = AuthenticatingApiClient(
-        inner: inner,
-        tokenSource: _FixedTokenSource('old-access'),
-        tokenRefresher: _CallbackRefresh(() async => 'new-access'),
+        inner: transport,
+        tokenSource: _FixedTokenSource('stale-access'),
+        tokenRefresher: _CountingRefresher(() {
+          refreshCalls++;
+          return 'fresh-access';
+        }),
       );
 
       final response = await client.send(
@@ -73,24 +73,30 @@ void main() {
       );
 
       expect(response.statusCode, 200);
-      expect(inner.requests, hasLength(2));
+      expect(refreshCalls, 1);
+      expect(transport.requests, hasLength(2));
       expect(
-        inner.requests[0].headers['authorization'],
-        'Bearer old-access',
+        transport.requests[0].headers['authorization'],
+        'Bearer stale-access',
       );
       expect(
-        inner.requests[1].headers['authorization'],
-        'Bearer new-access',
+        transport.requests[1].headers['authorization'],
+        'Bearer fresh-access',
       );
     });
 
-    test('does not retry when refresh fails', () async {
-      final inner = MemoryApiClient()
-        ..enqueue(const ApiResponse(statusCode: 401, body: {'code': 'X'}));
+    test('returns original 401 when refresh fails', () async {
+      final transport = MemoryApiClient()
+        ..enqueue(
+          const ApiResponse(
+            statusCode: 401,
+            body: {'error': 'expired', 'code': 'AUTH_EXPIRED'},
+          ),
+        );
       final client = AuthenticatingApiClient(
-        inner: inner,
-        tokenSource: _FixedTokenSource('old-access'),
-        tokenRefresher: _CallbackRefresh(() async => null),
+        inner: transport,
+        tokenSource: _FixedTokenSource('stale-access'),
+        tokenRefresher: _FixedRefresher(null),
       );
 
       final response = await client.send(
@@ -98,50 +104,67 @@ void main() {
       );
 
       expect(response.statusCode, 401);
-      expect(inner.requests, hasLength(1));
+      expect(transport.requests, hasLength(1));
     });
   });
 
-  group('apiExceptionFromResponse', () {
-    test('maps ErrorEnvelope fields without leaking unknowns as secrets', () {
+  group('apiExceptionFromResponse (TV-006)', () {
+    test('maps ErrorEnvelope fields and x-trace-id header', () {
       final exception = apiExceptionFromResponse(
         const ApiResponse(
-          statusCode: 400,
+          statusCode: 403,
           body: {
-            'error': 'Bad input',
-            'code': 'VALIDATION',
-            'traceId': 't-1',
-            'details': {'field': 'email'},
+            'error': 'Forbidden',
+            'code': 'AUTH_FORBIDDEN',
+            'details': {'reason': 'scope'},
           },
-          headers: {'x-trace-id': 't-1'},
+          headers: {'x-trace-id': 'trace-42'},
         ),
       );
-      expect(exception.statusCode, 400);
-      expect(exception.code, 'VALIDATION');
-      expect(exception.message, 'Bad input');
-      expect(exception.traceId, 't-1');
-      expect(exception.details?['field'], 'email');
+
+      expect(exception.statusCode, 403);
+      expect(exception.message, 'Forbidden');
+      expect(exception.code, 'AUTH_FORBIDDEN');
+      expect(exception.traceId, 'trace-42');
+      expect(exception.details?['reason'], 'scope');
+      expect(exception.toString(), isNot(contains('Bearer')));
+    });
+
+    test('falls back when body is not an ErrorEnvelope', () {
+      final exception = apiExceptionFromResponse(
+        const ApiResponse(statusCode: 500, body: 'boom'),
+      );
+
+      expect(exception.statusCode, 500);
+      expect(exception.message, 'Request failed with 500');
+      expect(exception.code, isNull);
     });
   });
 }
 
 final class _FixedTokenSource implements AccessTokenSource {
   _FixedTokenSource(this.token);
-  final String token;
+
+  final String? token;
 
   @override
   Future<String?> readAccessToken() async => token;
 }
 
-final class _NoRefresh implements SessionTokenRefresher {
+final class _FixedRefresher implements SessionTokenRefresher {
+  _FixedRefresher(this.token);
+
+  final String? token;
+
   @override
-  Future<String?> refreshSession() async => null;
+  Future<String?> refreshSession() async => token;
 }
 
-final class _CallbackRefresh implements SessionTokenRefresher {
-  _CallbackRefresh(this._fn);
-  final Future<String?> Function() _fn;
+final class _CountingRefresher implements SessionTokenRefresher {
+  _CountingRefresher(this.onRefresh);
+
+  final String? Function() onRefresh;
 
   @override
-  Future<String?> refreshSession() => _fn();
+  Future<String?> refreshSession() async => onRefresh();
 }

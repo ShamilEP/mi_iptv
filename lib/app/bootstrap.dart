@@ -64,7 +64,7 @@ Future<void> bootstrap({
     mediaPlayer: _mediaPlayerFor(clientKind, oem),
     // TV-052: audio focus / keep-screen-on / HDMI (TV only).
     playbackSessionHost: sessionHost,
-    // CMP-004: HTTPS OpenAPI transport; unit tests keep MemoryApiClient.
+    // CMP-004 / TV-006: HTTPS OpenAPI transport; unit tests keep MemoryApiClient.
     apiConfig: apiConfig,
     transportClient: HttpApiClient(config: apiConfig),
     // CMP-033: authenticated WSS realtime (memory in unit tests).
