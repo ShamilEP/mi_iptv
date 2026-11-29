@@ -20,10 +20,15 @@ import '../../features/auth/domain/repositories/session_token_store.dart';
 import '../../features/catalog/data/repositories/in_memory_catalog_repository.dart';
 import '../../features/catalog/domain/repositories/catalog_repository.dart';
 import '../../features/catalog/domain/services/companion_local_cache.dart';
+import '../../features/devices/data/repositories/api_devices_repository.dart';
 import '../../features/devices/data/repositories/local_linked_tv_status_store.dart';
 import '../../features/devices/data/repositories/secure_pairing_store.dart';
+import '../../features/devices/domain/repositories/devices_repository.dart';
 import '../../features/devices/domain/repositories/linked_tv_status_store.dart';
 import '../../features/devices/domain/repositories/pairing_secure_store.dart';
+import '../../features/devices/domain/usecases/list_linked_tvs.dart';
+import '../../features/devices/domain/usecases/rename_linked_tv.dart';
+import '../../features/devices/domain/usecases/select_active_tv.dart';
 import '../../features/player/data/adapters/memory_media_player_controller.dart';
 import '../../features/player/data/adapters/memory_playback_session_host.dart';
 import '../../features/player/domain/repositories/media_player_controller.dart';
@@ -76,6 +81,7 @@ final class AppDependencies {
     SourceCredentialStore? sourceCredentialStore,
     LocalMediaStore? localMediaStore,
     LinkedTvStatusStore? linkedTvStatusStore,
+    DevicesRepository? devicesRepository,
     CompanionLocalCache? companionLocalCache,
     LocaleController? localeController,
     ConnectivityMonitor? connectivity,
@@ -128,6 +134,7 @@ final class AppDependencies {
     );
     final resolvedClient = apiClient ?? authenticating;
     final resolvedApi = api ?? MiIptvApiClient(resolvedClient);
+    final devices = devicesRepository ?? ApiDevicesRepository(resolvedApi);
     return AppDependencies._(
       clientKind: clientKind,
       environment: environment,
@@ -143,6 +150,16 @@ final class AppDependencies {
           sourceCredentialStore ?? SecureSourceCredentialStore(storage),
       localMediaStore: mediaStore,
       linkedTvStatusStore: linkedTvStore,
+      devicesRepository: devices,
+      listLinkedTvs: ListLinkedTvs(
+        devices: devices,
+        activeTvStore: linkedTvStore,
+      ),
+      renameLinkedTv: RenameLinkedTv(
+        devices: devices,
+        activeTvStore: linkedTvStore,
+      ),
+      selectActiveTv: SelectActiveTv(activeTvStore: linkedTvStore),
       companionLocalCache: companionCache,
       localeController: locales,
       connectivity: network,
@@ -176,6 +193,10 @@ final class AppDependencies {
     required this.sourceCredentialStore,
     required this.localMediaStore,
     required this.linkedTvStatusStore,
+    required this.devicesRepository,
+    required this.listLinkedTvs,
+    required this.renameLinkedTv,
+    required this.selectActiveTv,
     required this.companionLocalCache,
     required this.localeController,
     required this.connectivity,
@@ -202,6 +223,10 @@ final class AppDependencies {
   final SourceCredentialStore sourceCredentialStore;
   final LocalMediaStore localMediaStore;
   final LinkedTvStatusStore linkedTvStatusStore;
+  final DevicesRepository devicesRepository;
+  final ListLinkedTvs listLinkedTvs;
+  final RenameLinkedTv renameLinkedTv;
+  final SelectActiveTv selectActiveTv;
   final CompanionLocalCache companionLocalCache;
   final LocaleController localeController;
   final ConnectivityMonitor connectivity;

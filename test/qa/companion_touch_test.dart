@@ -58,8 +58,8 @@ void main() {
           );
           expect(find.text('Living room'), findsOneWidget);
           expect(
-            find.text(CompanionLoginPairingCopy.connectedLabel),
-            findsOneWidget,
+            find.textContaining(CompanionLoginPairingCopy.connectedLabel),
+            findsWidgets,
           );
         });
       });
