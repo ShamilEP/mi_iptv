@@ -1,4 +1,4 @@
-/// Reads the current access JWT for Authorization headers (CMP-004).
+/// Reads the current access JWT for Authorization headers (CMP-004 / TV-006).
 abstract interface class AccessTokenSource {
   Future<String?> readAccessToken();
 }

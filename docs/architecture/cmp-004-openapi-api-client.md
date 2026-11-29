@@ -32,4 +32,6 @@ python tool\openapi_dart\generate_client.py
 ```
 
 ## Non-goals (other tasks)
-Full feature repositories calling every operation, Companion login UX wiring, and TV-006-only extras beyond this shared client.
+Full feature repositories calling every operation and Companion login UX wiring.
+TV-006 formally adopts this same shared client for Android TV (see
+[tv-006-openapi-api-client.md](./tv-006-openapi-api-client.md)).

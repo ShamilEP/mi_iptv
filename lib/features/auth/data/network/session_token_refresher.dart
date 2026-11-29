@@ -7,7 +7,7 @@ import '../../domain/repositories/session_token_store.dart';
 /// Rotates refresh tokens via OpenAPI `/api/v1/auth/refresh` and persists them.
 ///
 /// Uses a raw (non-authenticating) [MiIptvApiClient] so refresh never nests
-/// inside the 401 interceptor. Never logs token values (CMP-004 / SEC-C06).
+/// inside the 401 interceptor. Never logs token values (CMP-004 / TV-006 / SEC-C06).
 final class StoreSessionTokenRefresher implements SessionTokenRefresher {
   StoreSessionTokenRefresher({
     required this.store,

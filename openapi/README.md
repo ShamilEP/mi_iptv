@@ -1,4 +1,4 @@
-# OpenAPI contract snapshot (CMP-004)
+# OpenAPI contract snapshot (CMP-004 / TV-006)
 
 Vendored copy of Mi IPTV Backend `openapi/openapi.json` **v1.0.0** (BE-003 freeze / BE-004 docs).
 

@@ -2,22 +2,40 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mi_iptv/core/network/api_config.dart';
 
 void main() {
-  group('ApiConfig', () {
-    test('requires HTTPS base URL', () {
-      expect(
-        () => ApiConfig(baseUrl: Uri.parse('http://api.example')),
-        throwsA(isA<ArgumentError>()),
-      );
-      final config = ApiConfig(baseUrl: Uri.parse('https://api.example/v1/'));
-      expect(config.baseUrl.toString(), 'https://api.example');
+  group('ApiConfig (TV-006)', () {
+    test('defaults to sensible connect and receive timeouts', () {
+      final config = ApiConfig(baseUrl: Uri.parse('https://api.example.com'));
+
+      expect(config.connectTimeout, ApiConfig.defaultConnectTimeout);
+      expect(config.receiveTimeout, ApiConfig.defaultReceiveTimeout);
+      expect(ApiConfig.defaultConnectTimeout, const Duration(seconds: 10));
+      expect(ApiConfig.defaultReceiveTimeout, const Duration(seconds: 30));
     });
 
-    test('resolve prefers dart-define override', () {
-      final config = ApiConfig.resolve(
-        fallback: Uri.parse('https://fallback.example'),
-        dartDefine: 'https://override.example/',
+    test('rejects non-HTTPS base URLs', () {
+      expect(
+        () => ApiConfig(baseUrl: Uri.parse('http://api.example.com')),
+        throwsArgumentError,
       );
-      expect(config.baseUrl.toString(), 'https://override.example');
+    });
+
+    test('resolve uses dart-define override when HTTPS', () {
+      final config = ApiConfig.resolve(
+        fallback: Uri.parse('https://fallback.example.com'),
+        dartDefine: 'https://override.example.com/v1',
+      );
+
+      expect(config.baseUrl.host, 'override.example.com');
+      expect(config.baseUrl.scheme, 'https');
+    });
+
+    test('resolve keeps fallback when dart-define is empty', () {
+      final config = ApiConfig.resolve(
+        fallback: Uri.parse('https://fallback.example.com'),
+        dartDefine: '  ',
+      );
+
+      expect(config.baseUrl.host, 'fallback.example.com');
     });
   });
 }

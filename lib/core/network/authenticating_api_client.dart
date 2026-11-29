@@ -2,7 +2,7 @@ import 'access_token_source.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
 
-/// Auth interceptor: Bearer access token + single 401 refresh retry (CMP-004).
+/// Auth interceptor: Bearer access token + single 401 refresh retry (CMP-004 / TV-006).
 ///
 /// Unauthenticated requests (`requiresAuth: false`) skip both attach and refresh.
 /// Never logs token values.

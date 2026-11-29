@@ -1,4 +1,4 @@
-/// Transport / API failure raised by network adapters (CMP-004).
+/// Transport / API failure raised by network adapters (CMP-004 / TV-006).
 ///
 /// Never put JWT, passwords, or refresh tokens in [message] or [details].
 final class ApiException implements Exception {

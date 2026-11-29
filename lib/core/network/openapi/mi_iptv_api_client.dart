@@ -5,7 +5,7 @@ import 'generated/mi_iptv_api_operations.dart';
 import 'openapi_auth_models.dart';
 import 'openapi_device_models.dart';
 
-/// Typed Mi IPTV API facade over OpenAPI MVP v1.0.0 (CMP-004).
+/// Typed Mi IPTV API facade over OpenAPI MVP v1.0.0 (CMP-004 / TV-006).
 ///
 /// Transport is [apiClient] (usually [AuthenticatingApiClient] → [HttpApiClient]).
 final class MiIptvApiClient extends MiIptvApiOperations {

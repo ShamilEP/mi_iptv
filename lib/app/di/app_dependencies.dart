@@ -70,7 +70,7 @@ import '../client_kind.dart';
 /// [playbackRetry] wraps [mediaPlayer] with capped exponential backoff (TV-054).
 /// [transportClient] defaults to [MemoryApiClient] for unit tests; device
 /// [bootstrap] injects [HttpApiClient]. Auth interceptor + refresh wrap that
-/// transport into [apiClient] / [api] (CMP-004).
+/// transport into [apiClient] / [api] (CMP-004 / TV-006).
 /// [realtime] defaults to [MemoryRealtimeClient] for unit tests; device
 /// [bootstrap] injects [IoWebSocketRealtimeClient] (CMP-033).
 final class AppDependencies {

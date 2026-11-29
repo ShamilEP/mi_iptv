@@ -1,6 +1,6 @@
 import 'transport_security_policy.dart';
 
-/// Backend HTTP settings for the OpenAPI client (CMP-004).
+/// Backend HTTP settings for the OpenAPI client (CMP-004 / TV-006).
 ///
 /// Base URLs must be HTTPS ([TransportSecurityPolicy]). Override at bootstrap
 /// with `--dart-define=API_BASE_URL=https://...`.
