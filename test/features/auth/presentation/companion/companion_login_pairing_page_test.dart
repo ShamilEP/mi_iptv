@@ -71,9 +71,32 @@ void main() {
     expect(find.text('ada@example.com'), findsWidgets);
     expect(find.text('Living room'), findsOneWidget);
     expect(find.text('Bedroom'), findsOneWidget);
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.textContaining('Connected'), findsWidgets);
     expect(find.text('Offline'), findsOneWidget);
     expect(find.text('Devices'), findsOneWidget);
+    expect(find.textContaining('Active'), findsOneWidget);
+  });
+
+  testWidgets('linked TV row can select active and open rename', (tester) async {
+    CompanionLinkedTv? selected;
+    CompanionLinkedTv? rename;
+    await pump(
+      tester,
+      page: CompanionLoginPairingPage(
+        initialStep: CompanionLoginPairingStep.linkedTvs,
+        accountEmail: 'ada@example.com',
+        onSelectTv: (tv) => selected = tv,
+        onRenameTv: (tv) => rename = tv,
+      ),
+    );
+
+    await tester.tap(find.text('Bedroom'));
+    await tester.pump();
+    expect(selected?.name, 'Bedroom');
+
+    await tester.tap(find.text(CompanionLoginPairingCopy.renameLabel).first);
+    await tester.pump();
+    expect(rename?.name, 'Living room');
   });
 
   testWidgets('linked TV screen keeps an empty list explicit', (tester) async {

@@ -50,6 +50,10 @@ void main() {
     expect(tv.sourceCredentialStore, isNotNull);
     expect(tv.localMediaStore, isA<MemoryLocalMediaStore>());
     expect(tv.linkedTvStatusStore, isA<LocalLinkedTvStatusStore>());
+    expect(tv.devicesRepository, isNotNull);
+    expect(tv.listLinkedTvs, isNotNull);
+    expect(tv.renameLinkedTv, isNotNull);
+    expect(tv.selectActiveTv, isNotNull);
     expect(tv.companionLocalCache, isA<CompanionLocalCache>());
     expect(tv.localeController, isA<LocaleController>());
     expect(tv.connectivity, isA<MemoryConnectivityMonitor>());

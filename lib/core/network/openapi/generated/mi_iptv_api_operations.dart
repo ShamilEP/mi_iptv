@@ -191,6 +191,16 @@ abstract class MiIptvApiOperations {
       ),
     );
   }
+  /// Rename or update a linked device
+  Future<ApiResponse> updateDevice({required String id, required Map<String, Object?> body}) {
+    return apiClient.send(
+      ApiRequest(
+        method: 'PATCH',
+        path: '/api/v1/devices/${Uri.encodeComponent(id)}',
+      body: body,
+      ),
+    );
+  }
   /// Unlink (revoke) a device
   Future<ApiResponse> unlinkDevice({required String id}) {
     return apiClient.send(

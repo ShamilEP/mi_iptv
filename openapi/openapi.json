@@ -900,6 +900,66 @@
       }
     },
     "/api/v1/devices/{id}": {
+      "patch": {
+        "operationId": "updateDevice",
+        "summary": "Rename or update a linked device",
+        "description": "CMP-022 client contract: update display name for a linked TV/companion (human-approved Backend PATCH).",
+        "parameters": [
+          {
+            "name": "x-account-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePublic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Device not found"
+          }
+        }
+      },
       "delete": {
         "operationId": "unlinkDevice",
         "summary": "Unlink (revoke) a device",
@@ -5247,6 +5307,20 @@
               "null"
             ],
             "description": "Opaque cursor for the next page; null when exhausted"
+          }
+        }
+      },
+      "UpdateDeviceRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Display name for the device (TV rename on companion)."
           }
         }
       }

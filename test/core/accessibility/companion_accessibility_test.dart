@@ -92,7 +92,10 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text(CompanionLoginPairingCopy.connectedLabel), findsOneWidget);
+    expect(
+      find.textContaining(CompanionLoginPairingCopy.connectedLabel),
+      findsWidgets,
+    );
     expect(find.text(CompanionLoginPairingCopy.offlineLabel), findsOneWidget);
   });
 

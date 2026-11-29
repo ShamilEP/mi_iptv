@@ -8,17 +8,23 @@ import 'companion_linked_tv.dart';
 import 'companion_login_pairing_copy.dart';
 import 'companion_login_pairing_panels.dart';
 
-/// Companion login and linked-TV list (DSN-050).
+/// Companion login and linked-TV list (DSN-050 / CMP-022).
 ///
 /// Light-theme shell: sign in with the account, then see each linked TV with
-/// a labeled connection state. This screen does not call auth or pairing APIs.
+/// connection state, choose the active TV, and rename. Pass [linkedTvs] for
+/// design-shell demos; binders load live data after sign-in.
 class CompanionLoginPairingPage extends StatefulWidget {
   const CompanionLoginPairingPage({
     super.key,
     this.initialStep = CompanionLoginPairingStep.login,
     this.linkedTvs = demoLinkedTvs,
     this.accountEmail = CompanionLoginPairingCopy.demoAccountEmail,
+    this.loadingTvs = false,
+    this.tvsError,
     this.onSignedIn,
+    this.onSelectTv,
+    this.onRenameTv,
+    this.onRetryTvs,
   });
 
   /// First screen. Tests can open [CompanionLoginPairingStep.linkedTvs].
@@ -30,15 +36,33 @@ class CompanionLoginPairingPage extends StatefulWidget {
   /// Account email shown on the linked-TV screen before a new sign-in.
   final String accountEmail;
 
+  /// True while linked TVs are loading from the devices API.
+  final bool loadingTvs;
+
+  /// Load/rename error shown on the linked-TV step.
+  final String? tvsError;
+
   /// Called with the signed-in email after a non-empty login.
   final ValueChanged<String>? onSignedIn;
 
+  /// Choose the client-preferred active TV.
+  final ValueChanged<CompanionLinkedTv>? onSelectTv;
+
+  /// Open rename for a TV (parent shows dialog / calls API).
+  final ValueChanged<CompanionLinkedTv>? onRenameTv;
+
+  /// Retry loading linked TVs after an error.
+  final VoidCallback? onRetryTvs;
+
   static const List<CompanionLinkedTv> demoLinkedTvs = <CompanionLinkedTv>[
     CompanionLinkedTv(
+      id: 'tv-living',
       name: 'Living room',
       connection: CompanionTvConnection.connected,
+      isActive: true,
     ),
     CompanionLinkedTv(
+      id: 'tv-bedroom',
       name: 'Bedroom',
       connection: CompanionTvConnection.offline,
     ),
@@ -112,6 +136,11 @@ class _CompanionLoginPairingPageState extends State<CompanionLoginPairingPage> {
                   : CompanionLinkedTvList(
                       accountEmail: _accountEmail,
                       tvs: widget.linkedTvs,
+                      loading: widget.loadingTvs,
+                      errorMessage: widget.tvsError,
+                      onSelectTv: widget.onSelectTv,
+                      onRenameTv: widget.onRenameTv,
+                      onRetry: widget.onRetryTvs,
                     ),
             ),
           ),

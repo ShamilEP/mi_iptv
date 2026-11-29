@@ -3,6 +3,7 @@ import '../authenticating_api_client.dart';
 import '../api_exception.dart';
 import 'generated/mi_iptv_api_operations.dart';
 import 'openapi_auth_models.dart';
+import 'openapi_device_models.dart';
 
 /// Typed Mi IPTV API facade over OpenAPI MVP v1.0.0 (CMP-004).
 ///
@@ -15,6 +16,44 @@ final class MiIptvApiClient extends MiIptvApiOperations {
 
   Future<Map<String, Object?>> getHealthJson() async {
     return _requireJsonObject(await getHealth());
+  }
+
+  /// `GET /api/v1/devices` → parsed [DevicePublicDto] items (CMP-022).
+  Future<List<DevicePublicDto>> listDevicePublics() async {
+    final json = _requireSuccessJson(await listDevices());
+    final rawItems = json['items'];
+    if (rawItems is! List) {
+      throw ApiException(
+        message: 'Expected devices.items array',
+        statusCode: 200,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    final out = <DevicePublicDto>[];
+    for (final item in rawItems) {
+      final dto = DevicePublicDto.tryParse(item);
+      if (dto != null) out.add(dto);
+    }
+    return out;
+  }
+
+  /// `PATCH /api/v1/devices/{id}` rename (CMP-022 human-approved contract).
+  Future<DevicePublicDto> updateDevicePublic({
+    required String id,
+    required String name,
+  }) async {
+    final json = _requireSuccessJson(
+      await updateDevice(id: id, body: <String, Object?>{'name': name}),
+    );
+    final dto = DevicePublicDto.tryParse(json);
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected DevicePublic body',
+        statusCode: 200,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
   }
 
   Future<AuthSessionResponse> registerAccount(RegisterRequest request) async {
