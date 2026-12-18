@@ -31,9 +31,9 @@ abstract final class TvOnboardingAuthCopy {
       case TvOnboardingAuthStep.preferences:
         return 'Set basics now, or skip and continue later.';
       case TvOnboardingAuthStep.addSource:
-        return 'Add an M3U or Xtream source URL. Validate before continuing.';
+        return 'Add an M3U URL or Xtream credentials. Validate before continuing.';
       case TvOnboardingAuthStep.validationResult:
-        return 'See whether the source validated. Retry or continue.';
+        return 'See whether the source validated. Continue when ready.';
       case TvOnboardingAuthStep.continueLater:
         return 'Leave onboarding and return when you are ready.';
     }

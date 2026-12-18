@@ -4,6 +4,7 @@ import '../api_exception.dart';
 import 'generated/mi_iptv_api_operations.dart';
 import 'openapi_auth_models.dart';
 import 'openapi_device_models.dart';
+import 'openapi_source_models.dart';
 
 /// Typed Mi IPTV API facade over OpenAPI MVP v1.0.0 (CMP-004 / TV-006).
 ///
@@ -115,6 +116,54 @@ final class MiIptvApiClient extends MiIptvApiOperations {
   ) async {
     final response = await confirmPasswordReset(body: request.toJson());
     _ensureSuccess(response);
+  }
+
+  /// `POST /api/v1/sources` → [SourcePublicDto] (TV-024).
+  Future<SourcePublicDto> createSourcePublic(Map<String, Object?> body) async {
+    final json = _requireSuccessJson(await createSource(body: body));
+    final dto = SourcePublicDto.tryParse(json);
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected SourcePublic body',
+        statusCode: 200,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
+  }
+
+  /// `PATCH /api/v1/sources/{id}` → [SourcePublicDto] (TV-024).
+  Future<SourcePublicDto> updateSourcePublic({
+    required String id,
+    required Map<String, Object?> body,
+  }) async {
+    final json = _requireSuccessJson(await updateSource(id: id, body: body));
+    final dto = SourcePublicDto.tryParse(json);
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected SourcePublic body',
+        statusCode: 200,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
+  }
+
+  /// `POST /api/v1/sources/{id}/test` — accepts 200 (ok) or 422 (classified).
+  Future<SourceTestResultDto> testSourceResult({required String id}) async {
+    final response = await testSource(id: id);
+    if (response.statusCode != 200 && response.statusCode != 422) {
+      throw apiExceptionFromResponse(response);
+    }
+    final dto = SourceTestResultDto.tryParse(_requireJsonObject(response));
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected SourceTestResult body',
+        statusCode: response.statusCode,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
   }
 
   Map<String, Object?> _requireSuccessJson(ApiResponse response) {

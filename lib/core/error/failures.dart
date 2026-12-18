@@ -43,6 +43,22 @@ final class PlaybackFailure extends Failure {
 
 enum PlaybackFailureKind { network, source, decoder, unknown }
 
+final class SourceFailure extends Failure {
+  const SourceFailure([
+    super.message = 'Source operation failed',
+    this.kind = SourceFailureKind.unknown,
+  ]);
+
+  /// Coarse taxonomy for TV-024 source setup UI branching.
+  final SourceFailureKind kind;
+}
+
+enum SourceFailureKind {
+  unknown,
+  validation,
+  network,
+}
+
 final class UnexpectedFailure extends Failure {
   const UnexpectedFailure([super.message = 'Unexpected error']);
 }

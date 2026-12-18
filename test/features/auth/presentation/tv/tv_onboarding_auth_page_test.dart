@@ -248,5 +248,7 @@ void main() {
 
     expect(find.text('Add source'), findsOneWidget);
     expect(find.text(TvOnboardingAuthCopy.validateLabel), findsOneWidget);
+    expect(find.text('M3U'), findsOneWidget);
+    expect(find.text('Xtream'), findsOneWidget);
   });
 }
