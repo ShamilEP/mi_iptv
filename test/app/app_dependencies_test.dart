@@ -14,6 +14,7 @@ import 'package:mi_iptv/core/l10n/locale_controller.dart';
 import 'package:mi_iptv/features/catalog/domain/services/companion_local_cache.dart';
 import 'package:mi_iptv/features/devices/data/repositories/local_linked_tv_status_store.dart';
 import 'package:mi_iptv/features/devices/domain/usecases/send_companion_remote_key.dart';
+import 'package:mi_iptv/features/devices/domain/usecases/send_companion_transport_command.dart';
 import 'package:mi_iptv/features/player/data/adapters/memory_media_player_controller.dart';
 import 'package:mi_iptv/features/player/domain/services/playback_retry_coordinator.dart';
 import 'package:mi_iptv/features/player/domain/services/playback_session_coordinator.dart';
@@ -75,6 +76,10 @@ void main() {
       expect(tv.api, isA<MiIptvApiClient>());
       expect(tv.realtime, isA<MemoryRealtimeClient>());
       expect(tv.sendCompanionRemoteKey, isA<SendCompanionRemoteKey>());
+      expect(
+        tv.sendCompanionTransportCommand,
+        isA<SendCompanionTransportCommand>(),
+      );
 
       AppDependencies.mount(AppDependencies(clientKind: ClientKind.companion));
       final companion = AppDependencies.instance;
@@ -85,6 +90,10 @@ void main() {
       expect(companion.playbackRetry, isA<PlaybackRetryCoordinator>());
       expect(companion.api, isA<MiIptvApiClient>());
       expect(companion.realtime, isA<MemoryRealtimeClient>());
+      expect(
+        companion.sendCompanionTransportCommand,
+        isA<SendCompanionTransportCommand>(),
+      );
     },
   );
 

@@ -46,4 +46,22 @@ void main() {
 
     expect(id, isNull);
   });
+
+  test('transport seek merges params into the command payload', () async {
+    final client = MemoryRealtimeClient();
+    await client.connect(deviceId: 'companion-1');
+    final gateway = RealtimeCompanionRemoteCommandGateway(client);
+
+    final id = await gateway.send(
+      wireName: 'transport.seek',
+      targetDeviceId: 'tv-9',
+      params: const {'offsetMs': -10000},
+    );
+
+    expect(id, isNotNull);
+    final command = client.sent.lastWhere((frame) => frame['type'] == 'event');
+    final payload = command['payload']! as Map<String, Object?>;
+    expect(payload['name'], 'transport.seek');
+    expect(payload['offsetMs'], -10000);
+  });
 }
