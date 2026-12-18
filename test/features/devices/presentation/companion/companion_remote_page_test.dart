@@ -7,7 +7,7 @@ import 'package:mi_iptv/features/devices/presentation/companion/companion_remote
 
 void main() {
   Future<void> pump(WidgetTester tester, {CompanionRemotePage? page}) async {
-    await tester.binding.setSurfaceSize(const Size(390, 1600));
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -18,7 +18,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('DSN-051 shows D-pad, volume, transport, and keyboard', (
+  testWidgets('DSN-051 shows D-pad, volume, transport, scrubber, and keyboard', (
     tester,
   ) async {
     await pump(tester);
@@ -29,6 +29,8 @@ void main() {
     for (final command in CompanionRemoteCommand.values) {
       expect(find.text(CompanionRemoteCopy.labelFor(command)), findsOneWidget);
     }
+    expect(find.text(CompanionRemoteCopy.scrubberLabel), findsOneWidget);
+    expect(find.text(CompanionRemoteCopy.scrubberUnavailable), findsOneWidget);
     expect(find.text(CompanionRemoteCopy.keyboardLabel), findsWidgets);
     expect(find.text(CompanionRemoteCopy.sendLabel), findsOneWidget);
   });

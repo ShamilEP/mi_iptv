@@ -100,15 +100,23 @@ void main() {
 }
 
 final class _RecordingGateway implements CompanionRemoteCommandGateway {
-  final List<({String wireName, String targetDeviceId})> sent = [];
+  final List<
+    ({String wireName, String targetDeviceId, Map<String, Object?> params})
+  >
+  sent = [];
   String? nextId = 'cmd';
 
   @override
   Future<String?> send({
     required String wireName,
     required String targetDeviceId,
+    Map<String, Object?> params = const {},
   }) async {
-    sent.add((wireName: wireName, targetDeviceId: targetDeviceId));
+    sent.add((
+      wireName: wireName,
+      targetDeviceId: targetDeviceId,
+      params: params,
+    ));
     return nextId;
   }
 }

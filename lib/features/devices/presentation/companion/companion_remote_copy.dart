@@ -59,9 +59,10 @@ abstract final class CompanionRemoteCopy {
     }
   }
 
-  /// BE-079 wire name for a CMP-030 key.
-  ///
-  /// Transport controls return null; they are not part of this key set.
+  static const String scrubberLabel = 'Scrubber';
+  static const String scrubberUnavailable = 'No playback to scrub';
+
+  /// BE-079 wire name for a CMP-030 key or CMP-031 transport control.
   static String? wireNameFor(CompanionRemoteCommand command) {
     switch (command) {
       case CompanionRemoteCommand.up:
@@ -85,10 +86,34 @@ abstract final class CompanionRemoteCopy {
       case CompanionRemoteCommand.mute:
         return 'volume.mute';
       case CompanionRemoteCommand.play:
+        return 'transport.play';
+      case CompanionRemoteCommand.pause:
+        return 'transport.pause';
+      case CompanionRemoteCommand.seekBack:
+      case CompanionRemoteCommand.seekForward:
+        return 'transport.seek';
+    }
+  }
+
+  /// Whether [command] is a CMP-031 transport control (not a CMP-030 key).
+  static bool isTransport(CompanionRemoteCommand command) {
+    switch (command) {
+      case CompanionRemoteCommand.play:
       case CompanionRemoteCommand.pause:
       case CompanionRemoteCommand.seekBack:
       case CompanionRemoteCommand.seekForward:
-        return null;
+        return true;
+      case CompanionRemoteCommand.up:
+      case CompanionRemoteCommand.down:
+      case CompanionRemoteCommand.left:
+      case CompanionRemoteCommand.right:
+      case CompanionRemoteCommand.ok:
+      case CompanionRemoteCommand.back:
+      case CompanionRemoteCommand.home:
+      case CompanionRemoteCommand.volumeUp:
+      case CompanionRemoteCommand.volumeDown:
+      case CompanionRemoteCommand.mute:
+        return false;
     }
   }
 }

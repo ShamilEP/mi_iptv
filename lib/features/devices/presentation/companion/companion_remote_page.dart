@@ -9,19 +9,23 @@ import '../../../../core/widgets/mi_text_field.dart';
 import 'companion_remote_copy.dart';
 import 'companion_remote_key.dart';
 import 'companion_remote_layout.dart';
+import 'companion_remote_scrubber.dart';
 
-/// Companion remote for a linked TV (DSN-051 / CMP-030).
+/// Companion remote for a linked TV (DSN-051 / CMP-030 / CMP-031).
 ///
-/// Large D-pad, OK, Back, Home, mute, and volume, plus transport and keyboard
-/// from the design shell. Each press gives immediate haptic and color feedback.
-/// CMP-030 keys are transmitted by the connectivity binder. This page does not
-/// open a socket itself.
+/// Large D-pad, OK, Back, Home, mute, and volume, plus transport, scrubber,
+/// and keyboard from the design shell. Each press gives immediate haptic and
+/// color feedback. Keys and transport are transmitted by the connectivity
+/// binder. This page does not open a socket itself.
 class CompanionRemotePage extends StatefulWidget {
   const CompanionRemotePage({
     super.key,
     this.tvName = CompanionRemoteCopy.demoTvName,
     this.connected = true,
+    this.scrubberPosition = Duration.zero,
+    this.scrubberDuration = Duration.zero,
     this.onCommand,
+    this.onScrub,
     this.onKeyboardSubmit,
     this.onFeedback,
   });
@@ -32,8 +36,17 @@ class CompanionRemotePage extends StatefulWidget {
   /// Whether [tvName] is connected. Offline still shows the controls.
   final bool connected;
 
+  /// Last-known playback position for the scrubber (CMP-031).
+  final Duration scrubberPosition;
+
+  /// Known content duration. Zero disables the scrubber.
+  final Duration scrubberDuration;
+
   /// Called with the control that was pressed.
   final ValueChanged<CompanionRemoteCommand>? onCommand;
+
+  /// Called when the scrubber settles on an absolute position.
+  final ValueChanged<Duration>? onScrub;
 
   /// Called with trimmed keyboard text after Send.
   final ValueChanged<String>? onKeyboardSubmit;
@@ -62,6 +75,14 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
       _feedback = CompanionRemoteCopy.labelFor(command);
     });
     widget.onCommand?.call(command);
+  }
+
+  void _scrub(Duration position) {
+    setState(() {
+      _keyboardError = null;
+      _feedback = CompanionRemoteCopy.scrubberLabel;
+    });
+    widget.onScrub?.call(position);
   }
 
   void _send() {
@@ -185,6 +206,13 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
                       CompanionRemoteCommand.seekForward: IconRole.seekForward,
                     },
                     onCommand: _command,
+                    onFeedback: onFeedback,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  CompanionRemoteScrubber(
+                    position: widget.scrubberPosition,
+                    duration: widget.scrubberDuration,
+                    onScrubEnd: _scrub,
                     onFeedback: onFeedback,
                   ),
                   const SizedBox(height: AppSpacing.lg),

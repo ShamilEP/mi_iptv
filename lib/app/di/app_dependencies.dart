@@ -33,6 +33,7 @@ import '../../features/devices/domain/usecases/list_linked_tvs.dart';
 import '../../features/devices/domain/usecases/rename_linked_tv.dart';
 import '../../features/devices/domain/usecases/select_active_tv.dart';
 import '../../features/devices/domain/usecases/send_companion_remote_key.dart';
+import '../../features/devices/domain/usecases/send_companion_transport_command.dart';
 import '../../features/player/data/adapters/memory_media_player_controller.dart';
 import '../../features/player/data/adapters/memory_playback_session_host.dart';
 import '../../features/player/domain/repositories/media_player_controller.dart';
@@ -52,7 +53,7 @@ import '../app_environment.dart';
 import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
-/// CMP-006 / CMP-008 / CMP-030 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
+/// CMP-006 / CMP-008 / CMP-030 / CMP-031 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
 /// TV-012 / TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
@@ -112,6 +113,7 @@ final class AppDependencies {
     MiIptvApiClient? api,
     RealtimeClient? realtime,
     SendCompanionRemoteKey? sendCompanionRemoteKey,
+    SendCompanionTransportCommand? sendCompanionTransportCommand,
   }) {
     final storage = secureStorage ?? MemorySecureStorage();
     final player = mediaPlayer ?? MemoryMediaPlayerController();
@@ -214,6 +216,12 @@ final class AppDependencies {
             activeTv: linkedTvStore,
             gateway: RealtimeCompanionRemoteCommandGateway(resolvedRealtime),
           ),
+      sendCompanionTransportCommand:
+          sendCompanionTransportCommand ??
+          SendCompanionTransportCommand(
+            activeTv: linkedTvStore,
+            gateway: RealtimeCompanionRemoteCommandGateway(resolvedRealtime),
+          ),
     );
   }
 
@@ -250,6 +258,7 @@ final class AppDependencies {
     required this.api,
     required this.realtime,
     required this.sendCompanionRemoteKey,
+    required this.sendCompanionTransportCommand,
   });
 
   final ClientKind clientKind;
@@ -286,6 +295,9 @@ final class AppDependencies {
 
   /// CMP-030: D-pad and key buttons aimed at the active TV.
   final SendCompanionRemoteKey sendCompanionRemoteKey;
+
+  /// CMP-031: play / pause / seek (±10 s and scrubber) aimed at the active TV.
+  final SendCompanionTransportCommand sendCompanionTransportCommand;
 
   static AppDependencies? _mounted;
 
