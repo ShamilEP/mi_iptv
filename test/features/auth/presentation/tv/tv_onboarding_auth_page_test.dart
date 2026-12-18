@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mi_iptv/core/error/failures.dart';
 import 'package:mi_iptv/core/theme/theme.dart';
 import 'package:mi_iptv/core/widgets/type_from_phone_hint.dart';
+import 'package:mi_iptv/core/l10n/app_locale.dart';
 import 'package:mi_iptv/features/auth/domain/entities/session_tokens.dart';
 import 'package:mi_iptv/features/auth/domain/repositories/auth_repository.dart';
 import 'package:mi_iptv/features/auth/domain/repositories/session_token_store.dart';
@@ -10,6 +11,11 @@ import 'package:mi_iptv/features/auth/domain/usecases/login_account.dart';
 import 'package:mi_iptv/features/auth/domain/usecases/register_account.dart';
 import 'package:mi_iptv/features/auth/presentation/tv/tv_onboarding_auth_page.dart';
 import 'package:mi_iptv/features/auth/presentation/tv/tv_onboarding_auth_step.dart';
+import 'package:mi_iptv/features/profiles/domain/entities/mvp_country.dart';
+import 'package:mi_iptv/features/profiles/domain/entities/onboarding_preferences.dart';
+import 'package:mi_iptv/features/profiles/domain/entities/user_profile.dart';
+import 'package:mi_iptv/features/profiles/domain/repositories/profiles_repository.dart';
+import 'package:mi_iptv/features/profiles/domain/usecases/save_onboarding_preferences.dart';
 
 final class _ScriptedAuthRepository implements AuthRepository {
   _ScriptedAuthRepository({this.registerFailure, this.loginFailure});
@@ -55,12 +61,55 @@ final class _MemorySessionStore implements SessionTokenStore {
   Future<void> clear() async => saved = null;
 }
 
+final class _FakeProfiles implements ProfilesRepository {
+  OnboardingPreferences? saved;
+  int createCalls = 0;
+
+  @override
+  Future<List<UserProfile>> listProfiles() async => const <UserProfile>[];
+
+  @override
+  Future<UserProfile> createProfile(OnboardingPreferences prefs) async {
+    createCalls += 1;
+    saved = prefs;
+    return UserProfile(
+      id: 'p-1',
+      name: prefs.profileName,
+      language: prefs.language,
+      region: prefs.region,
+      isDefault: true,
+      autoplay: prefs.autoplayNext,
+      subtitlesEnabled: prefs.subtitlesEnabled,
+      defaultAudioLanguage: prefs.defaultAudioLanguage,
+    );
+  }
+
+  @override
+  Future<UserProfile> updateProfile({
+    required String id,
+    required OnboardingPreferences prefs,
+  }) async {
+    saved = prefs;
+    return UserProfile(
+      id: id,
+      name: prefs.profileName,
+      language: prefs.language,
+      region: prefs.region,
+      isDefault: true,
+      autoplay: prefs.autoplayNext,
+      subtitlesEnabled: prefs.subtitlesEnabled,
+      defaultAudioLanguage: prefs.defaultAudioLanguage,
+    );
+  }
+}
+
 void main() {
   Future<void> pump(
     WidgetTester tester, {
     TvOnboardingAuthStep? step,
     RegisterAccount? registerAccount,
     LoginAccount? loginAccount,
+    SaveOnboardingPreferences? saveOnboardingPreferences,
   }) async {
     await tester.binding.setSurfaceSize(const Size(1920, 1080));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -71,6 +120,7 @@ void main() {
           initialStep: step ?? TvOnboardingAuthStep.registerLogin,
           registerAccount: registerAccount,
           loginAccount: loginAccount,
+          saveOnboardingPreferences: saveOnboardingPreferences,
         ),
       ),
     );
@@ -240,12 +290,62 @@ void main() {
     );
   });
 
-  testWidgets('preferences continue advances to add source', (tester) async {
-    await pump(tester, step: TvOnboardingAuthStep.preferences);
-
-    await tester.tap(find.text(TvOnboardingAuthCopy.continueLabel));
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
 
+  testWidgets('preferences require country and profile name', (tester) async {
+    final profiles = _FakeProfiles();
+    await pump(
+      tester,
+      step: TvOnboardingAuthStep.preferences,
+      saveOnboardingPreferences: SaveOnboardingPreferences(profiles: profiles),
+    );
+
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('onboard-prefs-continue')),
+    );
+
+    expect(find.text(TvOnboardingAuthCopy.profileNameRequired), findsOneWidget);
+    expect(profiles.createCalls, 0);
+    expect(find.text('Add source'), findsNothing);
+  });
+
+  testWidgets('preferences save advances to add source', (tester) async {
+    final profiles = _FakeProfiles();
+    await pump(
+      tester,
+      step: TvOnboardingAuthStep.preferences,
+      saveOnboardingPreferences: SaveOnboardingPreferences(profiles: profiles),
+    );
+
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('onboard-lang-es')),
+    );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('onboard-region-DO')),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Alex');
+    await tester.pump();
+
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('onboard-prefs-continue')),
+    );
+
+    expect(profiles.createCalls, 1);
+    expect(profiles.saved?.profileName, 'Alex');
+    expect(profiles.saved?.language, AppLocale.es);
+    expect(profiles.saved?.region, MvpCountry.do_);
+    expect(profiles.saved?.subtitlesEnabled, isFalse);
+    expect(profiles.saved?.autoplayNext, isFalse);
     expect(find.text('Add source'), findsOneWidget);
     expect(find.text(TvOnboardingAuthCopy.validateLabel), findsOneWidget);
     expect(find.text('M3U'), findsOneWidget);

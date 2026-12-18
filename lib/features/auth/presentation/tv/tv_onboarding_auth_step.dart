@@ -29,7 +29,7 @@ abstract final class TvOnboardingAuthCopy {
       case TvOnboardingAuthStep.registerLogin:
         return 'Sign in with email and password. Receive text from the Companion when typing is easier on your phone.';
       case TvOnboardingAuthStep.preferences:
-        return 'Set basics now, or skip and continue later.';
+        return 'Choose language, country, playback defaults, and your profile name.';
       case TvOnboardingAuthStep.addSource:
         return 'Add an M3U URL or Xtream credentials. Validate before continuing.';
       case TvOnboardingAuthStep.validationResult:
@@ -68,4 +68,23 @@ abstract final class TvOnboardingAuthCopy {
       'Could not reach the server. Try again.';
   static const String authUnavailableMessage =
       'Sign-in is unavailable right now.';
+
+  /// TV-023 preferences step.
+  static const String languageSection = 'Language';
+  static const String regionSection = 'Country';
+  static const String audioLanguageSection = 'Default audio language';
+  static const String playbackDefaultsSection = 'Playback defaults';
+  static const String playbackDefaultsHint =
+      'Subtitles and autoplay next default to Off. Change them here or later in Settings.';
+  static const String subtitlesOffLabel = 'Subtitles Off';
+  static const String subtitlesOnLabel = 'Subtitles On';
+  static const String autoplayOffLabel = 'Autoplay next Off';
+  static const String autoplayOnLabel = 'Autoplay next On';
+  static const String profileNameSection = 'Profile name';
+  static const String profileNameLabel = 'Profile name';
+  static const String profileNameHint = 'Name';
+  static const String profileNameRequired = 'Enter a profile name.';
+  static const String regionRequired = 'Select a country.';
+  static const String prefsUnavailableMessage =
+      'Preferences are unavailable right now.';
 }

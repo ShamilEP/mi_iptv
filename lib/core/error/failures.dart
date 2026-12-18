@@ -59,6 +59,22 @@ enum SourceFailureKind {
   network,
 }
 
+final class ProfileFailure extends Failure {
+  const ProfileFailure([
+    super.message = 'Profile operation failed',
+    this.kind = ProfileFailureKind.unknown,
+  ]);
+
+  /// Coarse taxonomy for TV-023 onboarding preferences.
+  final ProfileFailureKind kind;
+}
+
+enum ProfileFailureKind {
+  unknown,
+  validation,
+  network,
+}
+
 final class UnexpectedFailure extends Failure {
   const UnexpectedFailure([super.message = 'Unexpected error']);
 }

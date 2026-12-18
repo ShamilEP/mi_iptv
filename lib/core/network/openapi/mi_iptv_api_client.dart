@@ -4,6 +4,7 @@ import '../api_exception.dart';
 import 'generated/mi_iptv_api_operations.dart';
 import 'openapi_auth_models.dart';
 import 'openapi_device_models.dart';
+import 'openapi_profile_models.dart';
 import 'openapi_source_models.dart';
 
 /// Typed Mi IPTV API facade over OpenAPI MVP v1.0.0 (CMP-004 / TV-006).
@@ -116,6 +117,58 @@ final class MiIptvApiClient extends MiIptvApiOperations {
   ) async {
     final response = await confirmPasswordReset(body: request.toJson());
     _ensureSuccess(response);
+  }
+
+  /// `GET /api/v1/profiles` → [ProfilePublicDto] items (TV-023 / BE-035).
+  Future<List<ProfilePublicDto>> listProfilePublics() async {
+    final json = _requireSuccessJson(await listProfiles());
+    final rawItems = json['items'];
+    if (rawItems is! List) {
+      throw ApiException(
+        message: 'Expected profiles.items array',
+        statusCode: 200,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    final out = <ProfilePublicDto>[];
+    for (final item in rawItems) {
+      final dto = ProfilePublicDto.tryParse(item);
+      if (dto != null) out.add(dto);
+    }
+    return out;
+  }
+
+  /// `POST /api/v1/profiles` → [ProfilePublicDto] (TV-023 / BE-035).
+  Future<ProfilePublicDto> createProfilePublic(Map<String, Object?> body) async {
+    final json = _requireSuccessJson(await createProfile(body: body));
+    final dto = ProfilePublicDto.tryParse(json);
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected ProfilePublic body',
+        statusCode: 201,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
+  }
+
+  /// `PATCH /api/v1/profiles/{id}` → [ProfilePublicDto] (TV-023 / BE-035).
+  Future<ProfilePublicDto> updateProfilePublic({
+    required String id,
+    required Map<String, Object?> body,
+  }) async {
+    final json = _requireSuccessJson(
+      await updateProfile(id: id, body: body),
+    );
+    final dto = ProfilePublicDto.tryParse(json);
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected ProfilePublic body',
+        statusCode: 200,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
   }
 
   /// `POST /api/v1/sources` → [SourcePublicDto] (TV-024).

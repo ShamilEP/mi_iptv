@@ -48,6 +48,9 @@ import '../../features/player/domain/repositories/playback_session_host.dart';
 import '../../features/player/domain/services/playback_retry_coordinator.dart';
 import '../../features/player/domain/services/playback_retry_policy.dart';
 import '../../features/player/domain/services/playback_session_coordinator.dart';
+import '../../features/profiles/data/repositories/api_profiles_repository.dart';
+import '../../features/profiles/domain/repositories/profiles_repository.dart';
+import '../../features/profiles/domain/usecases/save_onboarding_preferences.dart';
 import '../../features/sources/data/repositories/api_sources_repository.dart';
 import '../../features/sources/data/repositories/secure_source_credential_store.dart';
 import '../../features/sources/domain/repositories/source_credential_store.dart';
@@ -64,7 +67,7 @@ import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
 /// CMP-006 / CMP-008 / CMP-030 / CMP-031 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
-/// TV-012 / TV-021 / TV-024 / TV-050 / TV-052 / TV-054).
+/// TV-012 / TV-021 / TV-023 / TV-024 / TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
 /// (and later surface adapters) differ. No third-party DI until approved.
@@ -106,6 +109,8 @@ final class AppDependencies {
     SourceCredentialStore? sourceCredentialStore,
     SourcesRepository? sourcesRepository,
     AddAndTestSource? addAndTestSource,
+    ProfilesRepository? profilesRepository,
+    SaveOnboardingPreferences? saveOnboardingPreferences,
     LocalMediaStore? localMediaStore,
     LinkedTvStatusStore? linkedTvStatusStore,
     SelfDeviceIdStore? selfDeviceIdStore,
@@ -187,6 +192,9 @@ final class AppDependencies {
     final addSource =
         addAndTestSource ??
         AddAndTestSource(sources: sources, credentialStore: sourceCredentials);
+    final profiles = profilesRepository ?? ApiProfilesRepository(resolvedApi);
+    final savePrefs = saveOnboardingPreferences ??
+        SaveOnboardingPreferences(profiles: profiles);
     final syncRemote = syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
     final syncEngine =
         offlineSyncEngine ??
@@ -214,6 +222,8 @@ final class AppDependencies {
       sourceCredentialStore: sourceCredentials,
       sourcesRepository: sources,
       addAndTestSource: addSource,
+      profilesRepository: profiles,
+      saveOnboardingPreferences: savePrefs,
       localMediaStore: mediaStore,
       linkedTvStatusStore: linkedTvStore,
       devicesRepository: devices,
@@ -287,6 +297,8 @@ final class AppDependencies {
     required this.sourceCredentialStore,
     required this.sourcesRepository,
     required this.addAndTestSource,
+    required this.profilesRepository,
+    required this.saveOnboardingPreferences,
     required this.localMediaStore,
     required this.linkedTvStatusStore,
     required this.devicesRepository,
@@ -329,6 +341,8 @@ final class AppDependencies {
   final SourceCredentialStore sourceCredentialStore;
   final SourcesRepository sourcesRepository;
   final AddAndTestSource addAndTestSource;
+  final ProfilesRepository profilesRepository;
+  final SaveOnboardingPreferences saveOnboardingPreferences;
   final LocalMediaStore localMediaStore;
   final LinkedTvStatusStore linkedTvStatusStore;
   final DevicesRepository devicesRepository;
