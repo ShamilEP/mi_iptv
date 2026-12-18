@@ -10,9 +10,9 @@ Language of this handoff: **English** (repo harness). Criteria use Given / When 
 
 **Release 1 continuation (provisional):** [user_stories_release1.md](./user_stories_release1.md) (PRD-032).
 
-### Open follow-up (does not block story shape)
+### Locked follow-up
 
-- **MVP country list values** for FR-002 / US-09: Product chose a **country list** model; the concrete ISO country set is still to be enumerated (ask Product before shipping onboarding copy).
+- **MVP country list** for FR-002 / US-09 (Product, 2026-12-18): `DO`, `FR`, `ES`, `CN`, `US`, `GB`, `JP`, `BR`, `CA`, `MX`.
 
 ---
 
@@ -51,7 +51,7 @@ And subsequent TV screens use the selected language
 And subtitles stay Off and autoplay-next stays Off until I change them later in Settings
 ```
 
-**Notes:** MVP is one profile per account; “initial profile” is that single profile. Country list **values** TBD (see open follow-up).
+**Notes:** MVP is one profile per account; “initial profile” is that single profile. Country list locked: DO, FR, ES, CN, US, GB, JP, BR, CA, MX.
 
 ---
 
@@ -352,7 +352,7 @@ And if the live proprietary API is unavailable, the frozen mock contract may be 
 
 | Topic | Decision |
 |---|---|
-| Region model | Country list (concrete countries TBD) |
+| Region model | Country list: DO, FR, ES, CN, US, GB, JP, BR, CA, MX |
 | Onboarding playback defaults | Default audio language; subtitles **Off**; autoplay next **Off** |
 | Progress rules | Fixed product constants (10s / 15% / forceReset→0) — not user-editable in MVP |
 | Quality | Automatic ABR default **and** manual quality picker |

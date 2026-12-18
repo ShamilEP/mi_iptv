@@ -6,12 +6,15 @@ import '../../../../core/widgets/status_pattern.dart';
 import '../../../../core/widgets/status_pattern_copy.dart';
 import '../../../sources/domain/usecases/add_and_test_source.dart';
 import '../../../sources/presentation/tv/tv_source_setup_panel.dart';
+import '../../../../core/l10n/locale_controller.dart';
+import '../../../profiles/domain/usecases/save_onboarding_preferences.dart';
 import '../../domain/usecases/login_account.dart';
 import '../../domain/usecases/register_account.dart';
 import 'tv_onboarding_auth_step.dart';
+import 'tv_onboarding_preferences_panel.dart';
 import 'tv_register_login_panel.dart';
 
-/// Step bodies for [TvOnboardingAuthPage] (DSN-031 / TV-024).
+/// Step bodies for [TvOnboardingAuthPage] (DSN-031 / TV-023 / TV-024).
 class TvOnboardingAuthPanels extends StatelessWidget {
   const TvOnboardingAuthPanels({
     super.key,
@@ -24,6 +27,8 @@ class TvOnboardingAuthPanels extends StatelessWidget {
     this.registerAccount,
     this.loginAccount,
     this.addAndTestSource,
+    this.saveOnboardingPreferences,
+    this.localeController,
   });
 
   final TvOnboardingAuthStep step;
@@ -35,6 +40,8 @@ class TvOnboardingAuthPanels extends StatelessWidget {
   final RegisterAccount? registerAccount;
   final LoginAccount? loginAccount;
   final AddAndTestSource? addAndTestSource;
+  final SaveOnboardingPreferences? saveOnboardingPreferences;
+  final LocaleController? localeController;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +53,11 @@ class TvOnboardingAuthPanels extends StatelessWidget {
           onAuthenticated: onContinue,
         );
       case TvOnboardingAuthStep.preferences:
-        return _PreferencesPanel(onContinue: onContinue);
+        return TvOnboardingPreferencesPanel(
+          saveOnboardingPreferences: saveOnboardingPreferences,
+          localeController: localeController,
+          onContinue: onContinue,
+        );
       case TvOnboardingAuthStep.addSource:
         return TvSourceSetupPanel(
           addAndTestSource: addAndTestSource,
@@ -61,33 +72,6 @@ class TvOnboardingAuthPanels extends StatelessWidget {
       case TvOnboardingAuthStep.continueLater:
         return _ContinueLaterPanel(onBackToLogin: onBackToLogin);
     }
-  }
-}
-
-class _PreferencesPanel extends StatelessWidget {
-  const _PreferencesPanel({required this.onContinue});
-
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    final brand = context.brandColors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Preferences stay minimal in MVP — continue when ready.',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: brand.cloud,
-              ),
-        ),
-        const SizedBox(height: AppSpacing.stack),
-        MiButton(
-          label: TvOnboardingAuthCopy.continueLabel,
-          onPressed: onContinue,
-        ),
-      ],
-    );
   }
 }
 

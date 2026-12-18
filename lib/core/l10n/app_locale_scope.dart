@@ -21,6 +21,13 @@ class AppLocaleScope extends InheritedNotifier<LocaleController> {
     return scope!.notifier!;
   }
 
+  /// Null when the tree has no [AppLocaleScope] (tests / early pumps).
+  static LocaleController? maybeControllerOf(BuildContext context) {
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<AppLocaleScope>();
+    return scope?.notifier;
+  }
+
   static AppLocale localeOf(BuildContext context) =>
       controllerOf(context).locale;
 

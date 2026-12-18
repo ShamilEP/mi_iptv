@@ -54,6 +54,8 @@ abstract final class AppNavigator {
               registerAccount: deps?.registerAccount,
               loginAccount: deps?.loginAccount,
               addAndTestSource: deps?.addAndTestSource,
+              saveOnboardingPreferences: deps?.saveOnboardingPreferences,
+              localeController: deps?.localeController,
               onContinueLater: () {
                 Navigator.of(context).pushReplacementNamed(AppRoutes.home);
               },
