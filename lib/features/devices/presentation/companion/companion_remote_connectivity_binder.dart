@@ -7,10 +7,11 @@ import '../../../../core/network/connectivity_monitor.dart';
 import '../../../../core/network/connectivity_status.dart';
 import '../../domain/entities/linked_tv_snapshot.dart';
 import '../../domain/repositories/linked_tv_status_store.dart';
+import '../../domain/usecases/send_companion_remote_key.dart';
 import 'companion_remote_copy.dart';
 import 'companion_remote_page.dart';
 
-/// Applies last-known TV status + connectivity to the Companion remote (CMP-006).
+/// Applies last-known TV status and sends CMP-030 keys (CMP-006 / CMP-030).
 class CompanionRemoteConnectivityBinder extends StatefulWidget {
   const CompanionRemoteConnectivityBinder({
     super.key,
@@ -19,11 +20,15 @@ class CompanionRemoteConnectivityBinder extends StatefulWidget {
     this.onCommand,
     this.onKeyboardSubmit,
     this.onFeedback,
+    this.sendKey,
   });
 
   final ConnectivityMonitor? connectivity;
   final LinkedTvStatusStore? linkedTvStatusStore;
   final ValueChanged<CompanionRemoteCommand>? onCommand;
+
+  /// Sends CMP-030 keys. Falls back to the mounted composition root.
+  final SendCompanionRemoteKey? sendKey;
   final ValueChanged<String>? onKeyboardSubmit;
   final Future<void> Function()? onFeedback;
 
@@ -95,9 +100,23 @@ class _CompanionRemoteConnectivityBinderState
     return CompanionRemotePage(
       tvName: _tvName,
       connected: _connected,
-      onCommand: widget.onCommand,
+      onCommand: _onCommand,
       onKeyboardSubmit: widget.onKeyboardSubmit,
       onFeedback: widget.onFeedback,
     );
+  }
+
+  void _onCommand(CompanionRemoteCommand command) {
+    widget.onCommand?.call(command);
+    final wireName = CompanionRemoteCopy.wireNameFor(command);
+    if (wireName == null) return;
+    final send = widget.sendKey ?? _mountedSendKey();
+    if (send == null) return;
+    unawaited(send(wireName));
+  }
+
+  SendCompanionRemoteKey? _mountedSendKey() {
+    if (!AppDependencies.isMounted) return null;
+    return AppDependencies.instance.sendCompanionRemoteKey;
   }
 }

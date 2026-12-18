@@ -22,6 +22,7 @@ import '../../features/auth/domain/repositories/session_token_store.dart';
 import '../../features/catalog/data/repositories/in_memory_catalog_repository.dart';
 import '../../features/catalog/domain/repositories/catalog_repository.dart';
 import '../../features/catalog/domain/services/companion_local_cache.dart';
+import '../../features/devices/data/gateways/realtime_companion_remote_command_gateway.dart';
 import '../../features/devices/data/repositories/api_devices_repository.dart';
 import '../../features/devices/data/repositories/local_linked_tv_status_store.dart';
 import '../../features/devices/data/repositories/secure_pairing_store.dart';
@@ -31,6 +32,7 @@ import '../../features/devices/domain/repositories/pairing_secure_store.dart';
 import '../../features/devices/domain/usecases/list_linked_tvs.dart';
 import '../../features/devices/domain/usecases/rename_linked_tv.dart';
 import '../../features/devices/domain/usecases/select_active_tv.dart';
+import '../../features/devices/domain/usecases/send_companion_remote_key.dart';
 import '../../features/player/data/adapters/memory_media_player_controller.dart';
 import '../../features/player/data/adapters/memory_playback_session_host.dart';
 import '../../features/player/domain/repositories/media_player_controller.dart';
@@ -50,7 +52,7 @@ import '../app_environment.dart';
 import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
-/// CMP-006 / CMP-008 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
+/// CMP-006 / CMP-008 / CMP-030 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
 /// TV-012 / TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
@@ -109,31 +111,33 @@ final class AppDependencies {
     ApiClient? apiClient,
     MiIptvApiClient? api,
     RealtimeClient? realtime,
+    SendCompanionRemoteKey? sendCompanionRemoteKey,
   }) {
     final storage = secureStorage ?? MemorySecureStorage();
     final player = mediaPlayer ?? MemoryMediaPlayerController();
     final mediaStore = localMediaStore ?? MemoryLocalMediaStore();
     final linkedTvStore =
         linkedTvStatusStore ?? LocalLinkedTvStatusStore(mediaStore);
-    final companionCache = companionLocalCache ??
+    final companionCache =
+        companionLocalCache ??
         CompanionLocalCache(
           mediaStore: mediaStore,
           linkedTvStatusStore: linkedTvStore,
         );
     final network = connectivity ?? MemoryConnectivityMonitor();
     final oem = oemCompatibility ?? OemCompatibility.unknown();
-    final images = imagePipeline ??
+    final images =
+        imagePipeline ??
         ImagePipeline(
           config: clientKind == ClientKind.companion
               ? ImagePipelineConfig.companionDefault
               : ImagePipelineConfig.forOem(oem.profile),
         );
     final sessionHost = playbackSessionHost ?? MemoryPlaybackSessionHost();
-    final locales =
-        localeController ?? LocaleController(store: mediaStore);
+    final locales = localeController ?? LocaleController(store: mediaStore);
     final tokens = sessionTokenStore ?? SecureSessionTokenStore(storage);
-    final resolvedApiConfig = apiConfig ??
-        ApiConfig.resolve(fallback: environment.defaultApiBaseUrl);
+    final resolvedApiConfig =
+        apiConfig ?? ApiConfig.resolve(fallback: environment.defaultApiBaseUrl);
     final transport = transportClient ?? MemoryApiClient();
     final refreshApi = MiIptvApiClient(transport);
     final authenticating = AuthenticatingApiClient(
@@ -146,10 +150,11 @@ final class AppDependencies {
     );
     final resolvedClient = apiClient ?? authenticating;
     final resolvedApi = api ?? MiIptvApiClient(resolvedClient);
+    final resolvedRealtime = realtime ?? MemoryRealtimeClient();
     final devices = devicesRepository ?? ApiDevicesRepository(resolvedApi);
-    final syncRemote =
-        syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
-    final syncEngine = offlineSyncEngine ??
+    final syncRemote = syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
+    final syncEngine =
+        offlineSyncEngine ??
         OfflineSyncEngine(
           store: mediaStore,
           remote: syncRemote,
@@ -160,14 +165,14 @@ final class AppDependencies {
       environment: environment,
       catalogRepository: catalogRepository ?? InMemoryCatalogRepository(),
       syncConflictResolver: syncConflictResolver,
-      syncRepository: syncRepository ??
+      syncRepository:
+          syncRepository ??
           InMemorySyncRepository(conflictResolver: syncConflictResolver),
       syncRemoteGateway: syncRemote,
       offlineSyncEngine: syncEngine,
       secureStorage: storage,
       sessionTokenStore: tokens,
-      pairingSecureStore:
-          pairingSecureStore ?? SecurePairingStore(storage),
+      pairingSecureStore: pairingSecureStore ?? SecurePairingStore(storage),
       sourceCredentialStore:
           sourceCredentialStore ?? SecureSourceCredentialStore(storage),
       localMediaStore: mediaStore,
@@ -193,14 +198,22 @@ final class AppDependencies {
       imagePipeline: images,
       mediaPlayer: player,
       playbackSessionHost: sessionHost,
-      playbackSession: playbackSession ??
+      playbackSession:
+          playbackSession ??
           PlaybackSessionCoordinator(player: player, host: sessionHost),
-      playbackRetry: playbackRetry ??
+      playbackRetry:
+          playbackRetry ??
           PlaybackRetryCoordinator(player: player, policy: retryPolicy),
       apiConfig: resolvedApiConfig,
       apiClient: resolvedClient,
       api: resolvedApi,
-      realtime: realtime ?? MemoryRealtimeClient(),
+      realtime: resolvedRealtime,
+      sendCompanionRemoteKey:
+          sendCompanionRemoteKey ??
+          SendCompanionRemoteKey(
+            activeTv: linkedTvStore,
+            gateway: RealtimeCompanionRemoteCommandGateway(resolvedRealtime),
+          ),
     );
   }
 
@@ -236,6 +249,7 @@ final class AppDependencies {
     required this.apiClient,
     required this.api,
     required this.realtime,
+    required this.sendCompanionRemoteKey,
   });
 
   final ClientKind clientKind;
@@ -269,6 +283,9 @@ final class AppDependencies {
   final ApiClient apiClient;
   final MiIptvApiClient api;
   final RealtimeClient realtime;
+
+  /// CMP-030: D-pad and key buttons aimed at the active TV.
+  final SendCompanionRemoteKey sendCompanionRemoteKey;
 
   static AppDependencies? _mounted;
 
