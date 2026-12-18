@@ -29,6 +29,13 @@ const Map<AppStringKey, String> stringsEn = <AppStringKey, String>{
       'You are offline. Showing cached catalog, favorites, and last TV status.',
   AppStringKey.exploreSyncConflict:
       'Favorites differ on another device. Resolve before sending to TV.',
+  AppStringKey.exploreSendDelivered: 'Playing on {tv}',
+  AppStringKey.exploreSendQueued: 'TV offline — queued for {tv}',
+  AppStringKey.exploreSendOffline: 'You are offline. Connect to send to TV.',
+  AppStringKey.exploreSendError: 'Could not send to TV. Try again.',
+  AppStringKey.exploreSendNoTv: 'No linked TV. Pair a TV first.',
+  AppStringKey.exploreSendPickTvTitle: 'Choose a TV',
+  AppStringKey.exploreSendPickTvBody: 'Several TVs are linked. Pick where to play.',
   AppStringKey.remoteTitle: 'Remote',
   AppStringKey.remoteReady: 'Ready',
   AppStringKey.languageTitle: 'Language',

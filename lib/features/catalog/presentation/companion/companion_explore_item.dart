@@ -1,4 +1,4 @@
-/// Showcase catalog entry for Companion Explore (DSN-052 / CMP-042).
+/// Showcase catalog entry for Companion Explore (DSN-052 / CMP-042 / CMP-043).
 class CompanionExploreItem {
   const CompanionExploreItem({
     required this.id,
@@ -9,7 +9,12 @@ class CompanionExploreItem {
     this.metadata = const <String>[],
     this.durationLabel,
     this.isFavorite = false,
+    this.sourceId = demoProprietarySourceId,
   });
+
+  /// Stable demo proprietary source UUID for showcase rails (OpenAPI uuid).
+  static const String demoProprietarySourceId =
+      '00000000-0000-4000-8000-000000000001';
 
   final String id;
   final String title;
@@ -27,6 +32,9 @@ class CompanionExploreItem {
 
   final bool isFavorite;
 
+  /// Catalog source id required by send-to-TV (BE-080).
+  final String sourceId;
+
   /// Whether the detail surface should show metadata / synopsis blocks.
   bool get hasDetailBody =>
       (synopsis != null && synopsis!.trim().isNotEmpty) ||
@@ -38,6 +46,7 @@ class CompanionExploreItem {
     List<String>? metadata,
     String? durationLabel,
     bool? isFavorite,
+    String? sourceId,
   }) {
     return CompanionExploreItem(
       id: id,
@@ -48,6 +57,7 @@ class CompanionExploreItem {
       metadata: metadata ?? this.metadata,
       durationLabel: durationLabel ?? this.durationLabel,
       isFavorite: isFavorite ?? this.isFavorite,
+      sourceId: sourceId ?? this.sourceId,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/accessibility/companion_accessibility.dart';
@@ -49,7 +51,9 @@ class CompanionExplorePage extends StatefulWidget {
 
   /// When set (e.g. CMP-050 deep link), open matching detail if present.
   final String? initialItemId;
-  final ValueChanged<CompanionExploreItem>? onSendToTv;
+
+  /// When null, taps use local demo success copy. When set, awaits feedback text.
+  final Future<String?> Function(CompanionExploreItem item)? onSendToTv;
   final ValueChanged<CompanionExploreItem>? onFavoriteChanged;
   final VoidCallback? onRetry;
   final VoidCallback? onResolveConflict;
@@ -125,6 +129,7 @@ class _CompanionExplorePageState extends State<CompanionExplorePage> {
   CompanionExploreItem? _selected;
   String? _sentLabel;
   String? _appliedInitialId;
+  var _sending = false;
 
   @override
   void initState() {
@@ -201,13 +206,31 @@ class _CompanionExplorePageState extends State<CompanionExplorePage> {
     });
   }
 
-  void _send() {
+  Future<void> _send() async {
     final item = _selected;
-    if (item == null) return;
-    setState(() {
-      _sentLabel = '${CompanionExploreCopy.sentPrefix} ${item.title}';
-    });
-    widget.onSendToTv?.call(item);
+    if (item == null || _sending) return;
+    final handler = widget.onSendToTv;
+    if (handler == null) {
+      setState(() {
+        _sentLabel = '${CompanionExploreCopy.sentPrefix} ${item.title}';
+      });
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final feedback = await handler(item);
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        if (feedback != null) _sentLabel = feedback;
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _sentLabel = _t(context, AppStringKey.exploreSendError);
+      });
+    }
   }
 
   void _toggleFavorite() {
@@ -284,7 +307,8 @@ class _CompanionExplorePageState extends State<CompanionExplorePage> {
       item: selected,
       tvName: widget.tvName,
       sentLabel: _sentLabel,
-      onSendToTv: _send,
+      sending: _sending,
+      onSendToTv: () => unawaited(_send()),
       onFavorite: _toggleFavorite,
       onBack: _back,
       detailTitle: _t(context, AppStringKey.exploreDetailTitle),

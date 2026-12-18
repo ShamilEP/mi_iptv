@@ -39,6 +39,23 @@ abstract final class CompanionExploreCopy {
       forLocale(AppLocale.en, AppStringKey.exploreSyncConflict);
   static String get offlineCachedBanner =>
       forLocale(AppLocale.en, AppStringKey.exploreOfflineCachedBanner);
+  static String get sendDeliveredTemplate =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendDelivered);
+  static String get sendQueuedTemplate =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendQueued);
+  static String get sendOffline =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendOffline);
+  static String get sendError =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendError);
+  static String get sendNoTv =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendNoTv);
+  static String get pickTvTitle =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendPickTvTitle);
+  static String get pickTvBody =>
+      forLocale(AppLocale.en, AppStringKey.exploreSendPickTvBody);
+
+  static String withTv(String template, String tvName) =>
+      template.replaceAll('{tv}', tvName);
 }
 
 /// Mandatory Explore surface states from DSN-010 (CMP-045 / CMP-006).

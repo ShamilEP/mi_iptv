@@ -6,7 +6,7 @@ import '../../../../app/di/app_dependencies.dart';
 import '../../../../app/navigation/app_routes.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../auth/domain/repositories/session_token_store.dart';
-import '../../../catalog/presentation/companion/companion_explore_connectivity_binder.dart';
+import '../../../devices/presentation/companion/companion_send_to_tv_binder.dart';
 import '../../data/memory_deep_link_ingress.dart';
 import '../../data/method_channel_deep_link_ingress.dart';
 import '../../domain/deep_link_ingress.dart';
@@ -150,7 +150,7 @@ class _CompanionDeepLinkBinderState extends State<CompanionDeepLinkBinder> {
             ),
           ),
         Expanded(
-          child: CompanionExploreConnectivityBinder(
+          child: CompanionSendToTvBinder(
             initialItemId: _pendingItemId,
             onDeepLinkMiss: _onMiss,
           ),

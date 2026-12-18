@@ -82,4 +82,38 @@ void main() {
       'Den',
     );
   });
+
+  test('sendToTv POSTs play payload and maps delivered', () async {
+    final transport = MemoryApiClient()
+      ..enqueue(
+        const ApiResponse(
+          statusCode: 202,
+          body: {
+            'commandId': 'cmd-1',
+            'status': 'delivered',
+            'expiresAt': '2026-01-01T00:05:00Z',
+          },
+        ),
+      );
+    final repo = ApiDevicesRepository(MiIptvApiClient(transport));
+
+    final command = await repo.sendToTv(
+      senderDeviceId: 'phone-1',
+      targetDeviceId: 'tv-1',
+      contentId: 'movie-1',
+      sourceId: '00000000-0000-4000-8000-000000000001',
+    );
+
+    expect(command.commandId, 'cmd-1');
+    expect(command.status.name, 'delivered');
+    expect(transport.requests.single.method, 'POST');
+    expect(
+      transport.requests.single.path,
+      '/api/v1/devices/phone-1/send-to-tv',
+    );
+    final body = transport.requests.single.body! as Map<String, Object?>;
+    expect(body['targetDeviceId'], 'tv-1');
+    expect(body['contentId'], 'movie-1');
+    expect(body['action'], 'play');
+  });
 }

@@ -25,15 +25,18 @@ import '../../features/catalog/domain/services/companion_local_cache.dart';
 import '../../features/devices/data/gateways/realtime_companion_remote_command_gateway.dart';
 import '../../features/devices/data/repositories/api_devices_repository.dart';
 import '../../features/devices/data/repositories/local_linked_tv_status_store.dart';
+import '../../features/devices/data/repositories/local_self_device_id_store.dart';
 import '../../features/devices/data/repositories/secure_pairing_store.dart';
 import '../../features/devices/domain/repositories/devices_repository.dart';
 import '../../features/devices/domain/repositories/linked_tv_status_store.dart';
 import '../../features/devices/domain/repositories/pairing_secure_store.dart';
+import '../../features/devices/domain/repositories/self_device_id_store.dart';
 import '../../features/devices/domain/usecases/list_linked_tvs.dart';
 import '../../features/devices/domain/usecases/rename_linked_tv.dart';
 import '../../features/devices/domain/usecases/select_active_tv.dart';
 import '../../features/devices/domain/usecases/send_companion_remote_key.dart';
 import '../../features/devices/domain/usecases/send_companion_transport_command.dart';
+import '../../features/devices/domain/usecases/send_content_to_tv.dart';
 import '../../features/player/data/adapters/memory_media_player_controller.dart';
 import '../../features/player/data/adapters/memory_playback_session_host.dart';
 import '../../features/player/domain/repositories/media_player_controller.dart';
@@ -93,7 +96,9 @@ final class AppDependencies {
     SourceCredentialStore? sourceCredentialStore,
     LocalMediaStore? localMediaStore,
     LinkedTvStatusStore? linkedTvStatusStore,
+    SelfDeviceIdStore? selfDeviceIdStore,
     DevicesRepository? devicesRepository,
+    SendContentToTv? sendContentToTv,
     CompanionLocalCache? companionLocalCache,
     LocaleController? localeController,
     ConnectivityMonitor? connectivity,
@@ -154,6 +159,8 @@ final class AppDependencies {
     final resolvedApi = api ?? MiIptvApiClient(resolvedClient);
     final resolvedRealtime = realtime ?? MemoryRealtimeClient();
     final devices = devicesRepository ?? ApiDevicesRepository(resolvedApi);
+    final selfDevice =
+        selfDeviceIdStore ?? LocalSelfDeviceIdStore(mediaStore);
     final syncRemote = syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
     final syncEngine =
         offlineSyncEngine ??
@@ -189,6 +196,14 @@ final class AppDependencies {
         activeTvStore: linkedTvStore,
       ),
       selectActiveTv: SelectActiveTv(activeTvStore: linkedTvStore),
+      selfDeviceIdStore: selfDevice,
+      sendContentToTv:
+          sendContentToTv ??
+          SendContentToTv(
+            devices: devices,
+            activeTvStore: linkedTvStore,
+            selfDeviceIdStore: selfDevice,
+          ),
       companionLocalCache: companionCache,
       localeController: locales,
       connectivity: network,
@@ -243,6 +258,8 @@ final class AppDependencies {
     required this.listLinkedTvs,
     required this.renameLinkedTv,
     required this.selectActiveTv,
+    required this.selfDeviceIdStore,
+    required this.sendContentToTv,
     required this.companionLocalCache,
     required this.localeController,
     required this.connectivity,
@@ -278,6 +295,8 @@ final class AppDependencies {
   final ListLinkedTvs listLinkedTvs;
   final RenameLinkedTv renameLinkedTv;
   final SelectActiveTv selectActiveTv;
+  final SelfDeviceIdStore selfDeviceIdStore;
+  final SendContentToTv sendContentToTv;
   final CompanionLocalCache companionLocalCache;
   final LocaleController localeController;
   final ConnectivityMonitor connectivity;

@@ -56,6 +56,35 @@ final class MiIptvApiClient extends MiIptvApiOperations {
     return dto;
   }
 
+  /// `POST /api/v1/devices/{senderId}/send-to-tv` (CMP-043 / BE-080).
+  Future<SendToTvResponseDto> sendContentToTv({
+    required String senderDeviceId,
+    required String targetDeviceId,
+    required String contentId,
+    required String sourceId,
+    int? startPositionSec,
+  }) async {
+    final body = <String, Object?>{
+      'targetDeviceId': targetDeviceId,
+      'contentId': contentId,
+      'sourceId': sourceId,
+      'action': 'play',
+      'startPositionSec': ?startPositionSec,
+    };
+    final json = _requireSuccessJson(
+      await sendToTv(id: senderDeviceId, body: body),
+    );
+    final dto = SendToTvResponseDto.tryParse(json);
+    if (dto == null) {
+      throw ApiException(
+        message: 'Expected SendToTvResponse body',
+        statusCode: 202,
+        code: 'CLIENT_INVALID_BODY',
+      );
+    }
+    return dto;
+  }
+
   Future<AuthSessionResponse> registerAccount(RegisterRequest request) async {
     final response = await register(body: request.toJson());
     return AuthSessionResponse.fromJson(_requireSuccessJson(response));

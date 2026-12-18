@@ -94,7 +94,12 @@ void main() {
           CompanionExploreItem? sent;
           await CompanionTouchHarness.pumpCompanion(
             tester,
-            home: CompanionExplorePage(onSendToTv: (item) => sent = item),
+            home: CompanionExplorePage(
+              onSendToTv: (item) async {
+                sent = item;
+                return '${CompanionExploreCopy.sentPrefix} ${item.title}';
+              },
+            ),
           );
 
           await tester.tap(find.byKey(const ValueKey('explore-featured-1')));

@@ -29,6 +29,15 @@ const Map<AppStringKey, String> stringsEs = <AppStringKey, String>{
       'Sin conexión. Mostrando catálogo, favoritos y estado de TV en caché.',
   AppStringKey.exploreSyncConflict:
       'Los favoritos difieren en otro dispositivo. Resuelve antes de enviar a la TV.',
+  AppStringKey.exploreSendDelivered: 'Reproduciendo en {tv}',
+  AppStringKey.exploreSendQueued: 'TV sin conexión — en cola para {tv}',
+  AppStringKey.exploreSendOffline:
+      'Sin conexión. Conéctate para enviar a la TV.',
+  AppStringKey.exploreSendError: 'No se pudo enviar a la TV. Inténtalo de nuevo.',
+  AppStringKey.exploreSendNoTv: 'No hay TV vinculada. Empareja una TV primero.',
+  AppStringKey.exploreSendPickTvTitle: 'Elige una TV',
+  AppStringKey.exploreSendPickTvBody:
+      'Hay varias TVs vinculadas. Elige dónde reproducir.',
   AppStringKey.remoteTitle: 'Control remoto',
   AppStringKey.remoteReady: 'Listo',
   AppStringKey.languageTitle: 'Idioma',
