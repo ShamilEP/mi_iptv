@@ -23,6 +23,8 @@ enum AppStringKey {
   exploreNoPlayerNote,
   exploreBackToCatalog,
   exploreDetailTitle,
+  exploreFavorite,
+  exploreFavorited,
   exploreOfflineCachedBanner,
   exploreSyncConflict,
   remoteTitle,

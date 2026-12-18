@@ -28,6 +28,10 @@ abstract final class CompanionExploreCopy {
       forLocale(AppLocale.en, AppStringKey.exploreFavorites);
   static String get detailTitle =>
       forLocale(AppLocale.en, AppStringKey.exploreDetailTitle);
+  static String get favoriteLabel =>
+      forLocale(AppLocale.en, AppStringKey.exploreFavorite);
+  static String get favoritedLabel =>
+      forLocale(AppLocale.en, AppStringKey.exploreFavorited);
   static String get backToCatalogLabel =>
       forLocale(AppLocale.en, AppStringKey.exploreBackToCatalog);
   static const String demoTvName = 'Living room';

@@ -21,6 +21,8 @@ const Map<AppStringKey, String> stringsZhCn = <AppStringKey, String>{
   AppStringKey.exploreNoPlayerNote: '本手机不播放视频。',
   AppStringKey.exploreBackToCatalog: '返回目录',
   AppStringKey.exploreDetailTitle: '标题详情',
+  AppStringKey.exploreFavorite: '收藏',
+  AppStringKey.exploreFavorited: '已收藏',
   AppStringKey.exploreOfflineCachedBanner: '当前离线。正在显示缓存的目录、收藏和电视状态。',
   AppStringKey.exploreSyncConflict: '其他设备上的收藏不一致。发送到电视前请先解决。',
   AppStringKey.remoteTitle: '遥控器',
