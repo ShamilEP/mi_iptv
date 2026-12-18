@@ -53,6 +53,7 @@ abstract final class AppNavigator {
             return TvOnboardingAuthPage(
               registerAccount: deps?.registerAccount,
               loginAccount: deps?.loginAccount,
+              addAndTestSource: deps?.addAndTestSource,
               onContinueLater: () {
                 Navigator.of(context).pushReplacementNamed(AppRoutes.home);
               },

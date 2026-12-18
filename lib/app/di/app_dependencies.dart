@@ -48,8 +48,11 @@ import '../../features/player/domain/repositories/playback_session_host.dart';
 import '../../features/player/domain/services/playback_retry_coordinator.dart';
 import '../../features/player/domain/services/playback_retry_policy.dart';
 import '../../features/player/domain/services/playback_session_coordinator.dart';
+import '../../features/sources/data/repositories/api_sources_repository.dart';
 import '../../features/sources/data/repositories/secure_source_credential_store.dart';
 import '../../features/sources/domain/repositories/source_credential_store.dart';
+import '../../features/sources/domain/repositories/sources_repository.dart';
+import '../../features/sources/domain/usecases/add_and_test_source.dart';
 import '../../features/sync/data/gateways/api_sync_remote_gateway.dart';
 import '../../features/sync/data/repositories/in_memory_sync_repository.dart';
 import '../../features/sync/domain/repositories/sync_remote_gateway.dart';
@@ -61,7 +64,7 @@ import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
 /// CMP-006 / CMP-008 / CMP-030 / CMP-031 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
-/// TV-012 / TV-021 / TV-050 / TV-052 / TV-054).
+/// TV-012 / TV-021 / TV-024 / TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
 /// (and later surface adapters) differ. No third-party DI until approved.
@@ -101,6 +104,8 @@ final class AppDependencies {
     LoginAccount? loginAccount,
     PairingSecureStore? pairingSecureStore,
     SourceCredentialStore? sourceCredentialStore,
+    SourcesRepository? sourcesRepository,
+    AddAndTestSource? addAndTestSource,
     LocalMediaStore? localMediaStore,
     LinkedTvStatusStore? linkedTvStatusStore,
     SelfDeviceIdStore? selfDeviceIdStore,
@@ -176,6 +181,12 @@ final class AppDependencies {
         RegisterAccount(auth: auth, sessionTokenStore: tokens);
     final login =
         loginAccount ?? LoginAccount(auth: auth, sessionTokenStore: tokens);
+    final sourceCredentials =
+        sourceCredentialStore ?? SecureSourceCredentialStore(storage);
+    final sources = sourcesRepository ?? ApiSourcesRepository(resolvedApi);
+    final addSource =
+        addAndTestSource ??
+        AddAndTestSource(sources: sources, credentialStore: sourceCredentials);
     final syncRemote = syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
     final syncEngine =
         offlineSyncEngine ??
@@ -200,8 +211,9 @@ final class AppDependencies {
       registerAccount: register,
       loginAccount: login,
       pairingSecureStore: pairingSecureStore ?? SecurePairingStore(storage),
-      sourceCredentialStore:
-          sourceCredentialStore ?? SecureSourceCredentialStore(storage),
+      sourceCredentialStore: sourceCredentials,
+      sourcesRepository: sources,
+      addAndTestSource: addSource,
       localMediaStore: mediaStore,
       linkedTvStatusStore: linkedTvStore,
       devicesRepository: devices,
@@ -273,6 +285,8 @@ final class AppDependencies {
     required this.loginAccount,
     required this.pairingSecureStore,
     required this.sourceCredentialStore,
+    required this.sourcesRepository,
+    required this.addAndTestSource,
     required this.localMediaStore,
     required this.linkedTvStatusStore,
     required this.devicesRepository,
@@ -313,6 +327,8 @@ final class AppDependencies {
   final LoginAccount loginAccount;
   final PairingSecureStore pairingSecureStore;
   final SourceCredentialStore sourceCredentialStore;
+  final SourcesRepository sourcesRepository;
+  final AddAndTestSource addAndTestSource;
   final LocalMediaStore localMediaStore;
   final LinkedTvStatusStore linkedTvStatusStore;
   final DevicesRepository devicesRepository;

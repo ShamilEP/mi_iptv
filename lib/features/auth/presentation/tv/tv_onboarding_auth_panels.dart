@@ -2,37 +2,39 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
 import '../../../../core/widgets/mi_button.dart';
-import '../../../../core/widgets/mi_text_field.dart';
 import '../../../../core/widgets/status_pattern.dart';
 import '../../../../core/widgets/status_pattern_copy.dart';
-import '../../../../core/widgets/tv_on_screen_keyboard.dart';
+import '../../../sources/domain/usecases/add_and_test_source.dart';
+import '../../../sources/presentation/tv/tv_source_setup_panel.dart';
 import '../../domain/usecases/login_account.dart';
 import '../../domain/usecases/register_account.dart';
 import 'tv_onboarding_auth_step.dart';
 import 'tv_register_login_panel.dart';
 
-/// Step bodies for [TvOnboardingAuthPage] (DSN-031).
+/// Step bodies for [TvOnboardingAuthPage] (DSN-031 / TV-024).
 class TvOnboardingAuthPanels extends StatelessWidget {
   const TvOnboardingAuthPanels({
     super.key,
     required this.step,
     required this.sourceValid,
     required this.onContinue,
-    required this.onValidated,
+    required this.onSourceValidated,
     required this.onRetrySource,
     required this.onBackToLogin,
     this.registerAccount,
     this.loginAccount,
+    this.addAndTestSource,
   });
 
   final TvOnboardingAuthStep step;
   final bool sourceValid;
   final VoidCallback onContinue;
-  final void Function({required bool ok}) onValidated;
+  final VoidCallback onSourceValidated;
   final VoidCallback onRetrySource;
   final VoidCallback onBackToLogin;
   final RegisterAccount? registerAccount;
   final LoginAccount? loginAccount;
+  final AddAndTestSource? addAndTestSource;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +48,10 @@ class TvOnboardingAuthPanels extends StatelessWidget {
       case TvOnboardingAuthStep.preferences:
         return _PreferencesPanel(onContinue: onContinue);
       case TvOnboardingAuthStep.addSource:
-        return _AddSourcePanel(onValidated: onValidated);
+        return TvSourceSetupPanel(
+          addAndTestSource: addAndTestSource,
+          onSuccess: onSourceValidated,
+        );
       case TvOnboardingAuthStep.validationResult:
         return _ValidationResultPanel(
           ok: sourceValid,
@@ -80,54 +85,6 @@ class _PreferencesPanel extends StatelessWidget {
         MiButton(
           label: TvOnboardingAuthCopy.continueLabel,
           onPressed: onContinue,
-        ),
-      ],
-    );
-  }
-}
-
-class _AddSourcePanel extends StatefulWidget {
-  const _AddSourcePanel({required this.onValidated});
-
-  final void Function({required bool ok}) onValidated;
-
-  @override
-  State<_AddSourcePanel> createState() => _AddSourcePanelState();
-}
-
-class _AddSourcePanelState extends State<_AddSourcePanel> {
-  final _url = TextEditingController();
-
-  @override
-  void dispose() {
-    _url.dispose();
-    super.dispose();
-  }
-
-  bool _looksValid(String raw) {
-    final value = MiTextField.sanitize(raw).trim();
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-        uri.hasScheme &&
-        uri.isScheme('https') &&
-        uri.host.isNotEmpty;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TvOnScreenKeyboard(
-          controller: _url,
-          fieldLabel: TvOnboardingAuthCopy.sourceUrlLabel,
-          hint: 'https://…',
-          showTypeFromPhoneHint: true,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        MiButton(
-          label: TvOnboardingAuthCopy.validateLabel,
-          onPressed: () => widget.onValidated(ok: _looksValid(_url.text)),
         ),
       ],
     );
@@ -172,7 +129,7 @@ class _ValidationResultPanel extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.stackTight),
         Text(
-          'Your source URL looks valid. Continue onboarding.',
+          'Your source validated. Continue onboarding.',
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                 color: brand.mist,
               ),

@@ -6,12 +6,13 @@ import '../../../../core/widgets/brand_lockup.dart';
 import '../../../../core/widgets/control_chrome.dart';
 import '../../../../core/widgets/mi_button.dart';
 import '../../../../core/widgets/type_from_phone_hint.dart';
+import '../../../sources/domain/usecases/add_and_test_source.dart';
 import '../../domain/usecases/login_account.dart';
 import '../../domain/usecases/register_account.dart';
 import 'tv_onboarding_auth_panels.dart';
 import 'tv_onboarding_auth_step.dart';
 
-/// TV Onboarding + Auth hi-fi flow shell (DSN-031 / TV-021).
+/// TV Onboarding + Auth hi-fi flow shell (DSN-031 / TV-021 / TV-024).
 ///
 /// Short steps: register/login → preferences → add source → validation result,
 /// with a global **Continue later** escape and Companion text-entry hint.
@@ -22,12 +23,14 @@ class TvOnboardingAuthPage extends StatefulWidget {
     this.onContinueLater,
     this.registerAccount,
     this.loginAccount,
+    this.addAndTestSource,
   });
 
   final TvOnboardingAuthStep initialStep;
   final VoidCallback? onContinueLater;
   final RegisterAccount? registerAccount;
   final LoginAccount? loginAccount;
+  final AddAndTestSource? addAndTestSource;
 
   @override
   State<TvOnboardingAuthPage> createState() => _TvOnboardingAuthPageState();
@@ -39,9 +42,9 @@ class _TvOnboardingAuthPageState extends State<TvOnboardingAuthPage> {
 
   void _go(TvOnboardingAuthStep step) => setState(() => _step = step);
 
-  void _onValidated({required bool ok}) {
+  void _onSourceValidated() {
     setState(() {
-      _sourceValid = ok;
+      _sourceValid = true;
       _step = TvOnboardingAuthStep.validationResult;
     });
   }
@@ -109,13 +112,14 @@ class _TvOnboardingAuthPageState extends State<TvOnboardingAuthPage> {
                     sourceValid: _sourceValid,
                     registerAccount: widget.registerAccount,
                     loginAccount: widget.loginAccount,
+                    addAndTestSource: widget.addAndTestSource,
                     onContinue: () {
                       final next = index + 1;
                       if (next < steps.length) {
                         _go(steps[next]);
                       }
                     },
-                    onValidated: _onValidated,
+                    onSourceValidated: _onSourceValidated,
                     onRetrySource: () => _go(TvOnboardingAuthStep.addSource),
                     onBackToLogin: () =>
                         _go(TvOnboardingAuthStep.registerLogin),
