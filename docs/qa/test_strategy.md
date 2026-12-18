@@ -7,6 +7,7 @@
 Related engineering rules: [`.cursor/rules/testing.mdc`](../../.cursor/rules/testing.mdc), [`AGENTS.md`](../../AGENTS.md).  
 Defect workflow & release go/no-go: [defect_tracking.md](./defect_tracking.md), [release_checklist.md](./release_checklist.md) (QA-005).  
 Android TV device matrix: [android_tv_device_matrix.md](./android_tv_device_matrix.md) (QA-002 / PRD-010).  
+Test data & stream fixtures: [test_data_stream_fixtures.md](./test_data_stream_fixtures.md) (QA-003).  
 TV D-pad navigation automation: [tv_dpad_navigation.md](./tv_dpad_navigation.md) (QA-025).  
 Companion touch automation: [companion_touch.md](./companion_touch.md) (QA-026).  
 Offline-first (airplane / backend-down): [offline_first.md](./offline_first.md) (QA-039).  
@@ -71,6 +72,7 @@ Backend/infra availability is an **entry** dependency, not owned by this repo.
 - Accessibility contrast pairs locked in tests (`color_contrast_test.dart`).
 - TV 2–3 m legibility, contrast, and focus visibility (`tv_distance_legibility_test.dart`, QA-037).
 - TV accessibility pass: text scale, subtitles, contrast, focus (`tv_accessibility_pass_test.dart`, TV-123).
+- Synthetic M3U / Xtream / proprietary catalog / HLS·DASH·TS stream fixtures (QA-003) — see [test_data_stream_fixtures.md](./test_data_stream_fixtures.md).
 
 **Exit**
 

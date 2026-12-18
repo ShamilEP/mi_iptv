@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="bad-url",Bad URL Channel
+not a url at all
+#EXTINF:-1 tvg-id="relative-only",Relative Only
+/relative/path/without/host.ts

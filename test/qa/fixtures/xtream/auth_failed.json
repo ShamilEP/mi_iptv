@@ -1,0 +1,13 @@
+{
+  "user_info": {
+    "auth": 0,
+    "status": "Disabled",
+    "message": "INVALID_FIXTURE_AUTH"
+  },
+  "server_info": {
+    "url": "fixtures.mi-iptv.test",
+    "port": "443",
+    "https_port": "443",
+    "server_protocol": "https"
+  }
+}

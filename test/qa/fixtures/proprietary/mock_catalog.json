@@ -1,0 +1,58 @@
+{
+  "schema": "mi_iptv.proprietary_catalog.v1",
+  "generatedFor": "QA-003",
+  "items": [
+    {
+      "contentId": "prop-ch-signal",
+      "type": "channel",
+      "title": "Signal News",
+      "genres": ["News"],
+      "artwork": {
+        "poster": "https://fixtures.mi-iptv.test/art/signal-news.png"
+      },
+      "sources": [
+        {
+          "sourceId": "prop-primary",
+          "kind": "proprietary",
+          "streamUri": "https://fixtures.mi-iptv.test/streams/hls/signal-news/index.m3u8",
+          "protocol": "hls",
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "contentId": "prop-vod-ember",
+      "type": "vodMovie",
+      "title": "Ember Night",
+      "genres": ["Drama"],
+      "artwork": {
+        "poster": "https://fixtures.mi-iptv.test/art/ember-night.png",
+        "banner": "https://fixtures.mi-iptv.test/art/ember-night-banner.png"
+      },
+      "sources": [
+        {
+          "sourceId": "prop-primary",
+          "kind": "proprietary",
+          "streamUri": "https://fixtures.mi-iptv.test/streams/dash/ember-night/manifest.mpd",
+          "protocol": "dash",
+          "priority": 1
+        }
+      ]
+    },
+    {
+      "contentId": "prop-ch-unstable",
+      "type": "channel",
+      "title": "Unstable Lab Feed",
+      "genres": ["Lab"],
+      "sources": [
+        {
+          "sourceId": "prop-primary",
+          "kind": "proprietary",
+          "streamUri": "https://fixtures.mi-iptv.test/streams/hls/unstable/index.m3u8",
+          "protocol": "hls",
+          "priority": 1
+        }
+      ]
+    }
+  ]
+}
