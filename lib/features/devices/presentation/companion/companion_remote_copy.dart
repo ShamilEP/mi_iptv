@@ -58,4 +58,37 @@ abstract final class CompanionRemoteCopy {
         return 'Forward 10 seconds';
     }
   }
+
+  /// BE-079 wire name for a CMP-030 key.
+  ///
+  /// Transport controls return null; they are not part of this key set.
+  static String? wireNameFor(CompanionRemoteCommand command) {
+    switch (command) {
+      case CompanionRemoteCommand.up:
+        return 'dpad.up';
+      case CompanionRemoteCommand.down:
+        return 'dpad.down';
+      case CompanionRemoteCommand.left:
+        return 'dpad.left';
+      case CompanionRemoteCommand.right:
+        return 'dpad.right';
+      case CompanionRemoteCommand.ok:
+        return 'ok';
+      case CompanionRemoteCommand.back:
+        return 'back';
+      case CompanionRemoteCommand.home:
+        return 'home';
+      case CompanionRemoteCommand.volumeUp:
+        return 'volume.up';
+      case CompanionRemoteCommand.volumeDown:
+        return 'volume.down';
+      case CompanionRemoteCommand.mute:
+        return 'volume.mute';
+      case CompanionRemoteCommand.play:
+      case CompanionRemoteCommand.pause:
+      case CompanionRemoteCommand.seekBack:
+      case CompanionRemoteCommand.seekForward:
+        return null;
+    }
+  }
 }

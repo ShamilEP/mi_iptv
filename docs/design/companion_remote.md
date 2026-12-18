@@ -17,5 +17,6 @@ Every control press starts a platform impact haptic (DSN-054) and fills the key 
 
 ## Notes
 
-- Design shell only: presses are not transmitted to a TV.
+- D-pad, OK, Back, Home, and volume keys are sent to the active TV (CMP-030) when a realtime session is up. Names stay inside the TV-016 companion key list.
+- Transport and keyboard presses stay on this screen.
 - Volume and mute use text labels. Those glyphs are not in the icon catalog.

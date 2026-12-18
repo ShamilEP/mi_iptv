@@ -10,11 +10,12 @@ import 'companion_remote_copy.dart';
 import 'companion_remote_key.dart';
 import 'companion_remote_layout.dart';
 
-/// Companion remote for a linked TV (DSN-051).
+/// Companion remote for a linked TV (DSN-051 / CMP-030).
 ///
-/// Large D-pad, navigation, volume, transport, and keyboard entry. Each press
-/// gives immediate haptic and color feedback. This shell does not send commands
-/// to a TV.
+/// Large D-pad, OK, Back, Home, mute, and volume, plus transport and keyboard
+/// from the design shell. Each press gives immediate haptic and color feedback.
+/// CMP-030 keys are transmitted by the connectivity binder. This page does not
+/// open a socket itself.
 class CompanionRemotePage extends StatefulWidget {
   const CompanionRemotePage({
     super.key,
@@ -82,8 +83,7 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
     final brand = context.brandColors;
     final textTheme = Theme.of(context).textTheme;
     final onFeedback =
-        widget.onFeedback ??
-        CompanionPlatformConventions.of().impactFeedback;
+        widget.onFeedback ?? CompanionPlatformConventions.of().impactFeedback;
 
     return CompanionPlatformShell(
       child: Column(
@@ -101,9 +101,7 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
                 children: [
                   Text(
                     CompanionRemoteCopy.title,
-                    style: textTheme.headlineMedium?.copyWith(
-                      color: brand.ink,
-                    ),
+                    style: textTheme.headlineMedium?.copyWith(color: brand.ink),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   Row(
@@ -135,9 +133,7 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
                         _feedback,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleLarge?.copyWith(
-                          color: brand.ink,
-                        ),
+                        style: textTheme.titleLarge?.copyWith(color: brand.ink),
                       ),
                     ),
                   ),
@@ -194,9 +190,7 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
                   const SizedBox(height: AppSpacing.lg),
                   Text(
                     CompanionRemoteCopy.keyboardLabel,
-                    style: textTheme.labelLarge?.copyWith(
-                      color: brand.muted,
-                    ),
+                    style: textTheme.labelLarge?.copyWith(color: brand.muted),
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   MiTextField(
@@ -211,9 +205,7 @@ class _CompanionRemotePageState extends State<CompanionRemotePage> {
                       label: _keyboardError,
                       child: Text(
                         _keyboardError!,
-                        style: textTheme.bodyLarge?.copyWith(
-                          color: brand.ink,
-                        ),
+                        style: textTheme.bodyLarge?.copyWith(color: brand.ink),
                       ),
                     ),
                   ],

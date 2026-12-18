@@ -13,6 +13,7 @@ import 'package:mi_iptv/features/catalog/data/repositories/in_memory_catalog_rep
 import 'package:mi_iptv/core/l10n/locale_controller.dart';
 import 'package:mi_iptv/features/catalog/domain/services/companion_local_cache.dart';
 import 'package:mi_iptv/features/devices/data/repositories/local_linked_tv_status_store.dart';
+import 'package:mi_iptv/features/devices/domain/usecases/send_companion_remote_key.dart';
 import 'package:mi_iptv/features/player/data/adapters/memory_media_player_controller.dart';
 import 'package:mi_iptv/features/player/domain/services/playback_retry_coordinator.dart';
 import 'package:mi_iptv/features/player/domain/services/playback_session_coordinator.dart';
@@ -41,47 +42,51 @@ void main() {
     expect(AppDependencies.instance.environment, AppEnvironment.dev);
   });
 
-  test('TV and Companion share catalog, sync, and secure-storage graph types', () {
-    AppDependencies.mount(AppDependencies(clientKind: ClientKind.tv));
-    final tv = AppDependencies.instance;
-    expect(tv.catalogRepository, isA<InMemoryCatalogRepository>());
-    expect(tv.syncRepository, isA<InMemorySyncRepository>());
-    expect(tv.syncConflictResolver, isA<ResolveSyncConflict>());
-    expect(tv.syncRemoteGateway, isA<ApiSyncRemoteGateway>());
-    expect(tv.offlineSyncEngine, isA<OfflineSyncEngine>());
-    expect(tv.secureStorage, isNotNull);
-    expect(tv.sessionTokenStore, isNotNull);
-    expect(tv.pairingSecureStore, isNotNull);
-    expect(tv.sourceCredentialStore, isNotNull);
-    expect(tv.localMediaStore, isA<MemoryLocalMediaStore>());
-    expect(tv.linkedTvStatusStore, isA<LocalLinkedTvStatusStore>());
-    expect(tv.devicesRepository, isNotNull);
-    expect(tv.listLinkedTvs, isNotNull);
-    expect(tv.renameLinkedTv, isNotNull);
-    expect(tv.selectActiveTv, isNotNull);
-    expect(tv.companionLocalCache, isA<CompanionLocalCache>());
-    expect(tv.localeController, isA<LocaleController>());
-    expect(tv.connectivity, isA<MemoryConnectivityMonitor>());
-    expect(tv.offlineMode, isNotNull);
-    expect(tv.oemCompatibility, isA<OemCompatibility>());
-    expect(tv.imagePipeline, isA<ImagePipeline>());
-    expect(tv.mediaPlayer, isA<MemoryMediaPlayerController>());
-    expect(tv.playbackSession, isA<PlaybackSessionCoordinator>());
-    expect(tv.playbackRetry, isA<PlaybackRetryCoordinator>());
-    expect(tv.apiClient, isA<AuthenticatingApiClient>());
-    expect(tv.api, isA<MiIptvApiClient>());
-    expect(tv.realtime, isA<MemoryRealtimeClient>());
+  test(
+    'TV and Companion share catalog, sync, and secure-storage graph types',
+    () {
+      AppDependencies.mount(AppDependencies(clientKind: ClientKind.tv));
+      final tv = AppDependencies.instance;
+      expect(tv.catalogRepository, isA<InMemoryCatalogRepository>());
+      expect(tv.syncRepository, isA<InMemorySyncRepository>());
+      expect(tv.syncConflictResolver, isA<ResolveSyncConflict>());
+      expect(tv.syncRemoteGateway, isA<ApiSyncRemoteGateway>());
+      expect(tv.offlineSyncEngine, isA<OfflineSyncEngine>());
+      expect(tv.secureStorage, isNotNull);
+      expect(tv.sessionTokenStore, isNotNull);
+      expect(tv.pairingSecureStore, isNotNull);
+      expect(tv.sourceCredentialStore, isNotNull);
+      expect(tv.localMediaStore, isA<MemoryLocalMediaStore>());
+      expect(tv.linkedTvStatusStore, isA<LocalLinkedTvStatusStore>());
+      expect(tv.devicesRepository, isNotNull);
+      expect(tv.listLinkedTvs, isNotNull);
+      expect(tv.renameLinkedTv, isNotNull);
+      expect(tv.selectActiveTv, isNotNull);
+      expect(tv.companionLocalCache, isA<CompanionLocalCache>());
+      expect(tv.localeController, isA<LocaleController>());
+      expect(tv.connectivity, isA<MemoryConnectivityMonitor>());
+      expect(tv.offlineMode, isNotNull);
+      expect(tv.oemCompatibility, isA<OemCompatibility>());
+      expect(tv.imagePipeline, isA<ImagePipeline>());
+      expect(tv.mediaPlayer, isA<MemoryMediaPlayerController>());
+      expect(tv.playbackSession, isA<PlaybackSessionCoordinator>());
+      expect(tv.playbackRetry, isA<PlaybackRetryCoordinator>());
+      expect(tv.apiClient, isA<AuthenticatingApiClient>());
+      expect(tv.api, isA<MiIptvApiClient>());
+      expect(tv.realtime, isA<MemoryRealtimeClient>());
+      expect(tv.sendCompanionRemoteKey, isA<SendCompanionRemoteKey>());
 
-    AppDependencies.mount(AppDependencies(clientKind: ClientKind.companion));
-    final companion = AppDependencies.instance;
-    expect(companion.catalogRepository, isA<InMemoryCatalogRepository>());
-    expect(companion.syncRepository, isA<InMemorySyncRepository>());
-    expect(companion.sessionTokenStore, isNotNull);
-    expect(companion.mediaPlayer, isA<MemoryMediaPlayerController>());
-    expect(companion.playbackRetry, isA<PlaybackRetryCoordinator>());
-    expect(companion.api, isA<MiIptvApiClient>());
-    expect(companion.realtime, isA<MemoryRealtimeClient>());
-  });
+      AppDependencies.mount(AppDependencies(clientKind: ClientKind.companion));
+      final companion = AppDependencies.instance;
+      expect(companion.catalogRepository, isA<InMemoryCatalogRepository>());
+      expect(companion.syncRepository, isA<InMemorySyncRepository>());
+      expect(companion.sessionTokenStore, isNotNull);
+      expect(companion.mediaPlayer, isA<MemoryMediaPlayerController>());
+      expect(companion.playbackRetry, isA<PlaybackRetryCoordinator>());
+      expect(companion.api, isA<MiIptvApiClient>());
+      expect(companion.realtime, isA<MemoryRealtimeClient>());
+    },
+  );
 
   test('instance throws before mount', () {
     expect(AppDependencies.isMounted, isFalse);
