@@ -28,6 +28,7 @@ class CompanionExploreConnectivityBinder extends StatefulWidget {
     this.localCache,
     this.initialItemId,
     this.onSendToTv,
+    this.onFavoriteChanged,
     this.onRetry,
     this.onResolveConflict,
     this.onDeepLinkMiss,
@@ -37,6 +38,7 @@ class CompanionExploreConnectivityBinder extends StatefulWidget {
   final CompanionLocalCache? localCache;
   final String? initialItemId;
   final ValueChanged<CompanionExploreItem>? onSendToTv;
+  final ValueChanged<CompanionExploreItem>? onFavoriteChanged;
   final VoidCallback? onRetry;
   final VoidCallback? onResolveConflict;
   final VoidCallback? onDeepLinkMiss;
@@ -225,6 +227,7 @@ class _CompanionExploreConnectivityBinderState
       surfaceState: _surface,
       initialItemId: widget.initialItemId,
       onSendToTv: widget.onSendToTv,
+      onFavoriteChanged: widget.onFavoriteChanged,
       onRetry: widget.onRetry ?? () => unawaited(_refresh()),
       onResolveConflict: widget.onResolveConflict,
       onDeepLinkMiss: widget.onDeepLinkMiss,

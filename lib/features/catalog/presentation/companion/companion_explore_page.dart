@@ -16,10 +16,11 @@ import 'companion_explore_copy.dart';
 import 'companion_explore_item.dart';
 import 'companion_explore_panels.dart';
 
-/// Companion Explore showcase catalog and Send-to-TV (DSN-052 / CMP-045 / CMP-006).
+/// Companion Explore showcase catalog and Send-to-TV (DSN-052 / CMP-042 / CMP-045).
 ///
-/// Browse Featured, Live, Movies, and Favorites. Open a title for details and a
-/// prominent Ember **Reproducir en TV** action. There is no local video player.
+/// Browse Featured, Live, Movies, and Favorites. Open a title for details with
+/// metadata, favorite toggle, and a prominent Ember **Reproducir en TV** action.
+/// There is no local video player.
 /// [surfaceState] exercises Loading, Empty, Error, Offline, Offline-cached,
 /// Syncing, and Sync Conflict on this companion surface.
 class CompanionExplorePage extends StatefulWidget {
@@ -33,6 +34,7 @@ class CompanionExplorePage extends StatefulWidget {
     this.surfaceState = CompanionExploreSurfaceState.ready,
     this.initialItemId,
     this.onSendToTv,
+    this.onFavoriteChanged,
     this.onRetry,
     this.onResolveConflict,
     this.onDeepLinkMiss,
@@ -48,6 +50,7 @@ class CompanionExplorePage extends StatefulWidget {
   /// When set (e.g. CMP-050 deep link), open matching detail if present.
   final String? initialItemId;
   final ValueChanged<CompanionExploreItem>? onSendToTv;
+  final ValueChanged<CompanionExploreItem>? onFavoriteChanged;
   final VoidCallback? onRetry;
   final VoidCallback? onResolveConflict;
   final VoidCallback? onDeepLinkMiss;
@@ -58,12 +61,19 @@ class CompanionExplorePage extends StatefulWidget {
       title: 'Signal Night',
       subtitle: 'Featured film',
       kind: CompanionExploreKind.featured,
+      synopsis:
+          'A late-night broadcast uncovers a citywide blackout — and the '
+          'signal that refuses to die.',
+      metadata: <String>['2025', 'PG-13', 'Thriller', 'Movie'],
+      durationLabel: '1h 52m',
     ),
     CompanionExploreItem(
       id: 'featured-2',
       title: 'Cloud Series',
       subtitle: 'S1 premiere',
       kind: CompanionExploreKind.featured,
+      synopsis: 'Four strangers share a weather feed that predicts more than rain.',
+      metadata: <String>['2025', 'TV-14', 'Drama', 'Series'],
     ),
   ];
 
@@ -73,12 +83,14 @@ class CompanionExplorePage extends StatefulWidget {
       title: '12 Signal News',
       subtitle: 'Live',
       kind: CompanionExploreKind.live,
+      metadata: <String>['Live', 'News'],
     ),
     CompanionExploreItem(
       id: 'live-24',
       title: '24 Ember Sports',
       subtitle: 'Live',
       kind: CompanionExploreKind.live,
+      metadata: <String>['Live', 'Sports'],
     ),
   ];
 
@@ -88,12 +100,20 @@ class CompanionExplorePage extends StatefulWidget {
       title: 'Harbor Lights',
       subtitle: 'Drama',
       kind: CompanionExploreKind.movies,
+      synopsis:
+          'A coastal detective returns home to untangle a blackout that '
+          'swallows the harbor — and the people who keep its secrets.',
+      metadata: <String>['2024', 'PG-13', 'Thriller', 'Movie'],
+      durationLabel: '1h 48m',
     ),
     CompanionExploreItem(
       id: 'movie-2',
       title: 'Night Run',
       subtitle: 'Action',
       kind: CompanionExploreKind.movies,
+      synopsis: 'A courier races the night shift across a city that never sleeps.',
+      metadata: <String>['2023', 'R', 'Action', 'Movie'],
+      durationLabel: '1h 36m',
     ),
   ];
 
@@ -190,6 +210,14 @@ class _CompanionExplorePageState extends State<CompanionExplorePage> {
     widget.onSendToTv?.call(item);
   }
 
+  void _toggleFavorite() {
+    final item = _selected;
+    if (item == null) return;
+    final updated = item.copyWith(isFavorite: !item.isFavorite);
+    setState(() => _selected = updated);
+    widget.onFavoriteChanged?.call(updated);
+  }
+
   void _back() {
     setState(() {
       _selected = null;
@@ -257,9 +285,12 @@ class _CompanionExplorePageState extends State<CompanionExplorePage> {
       tvName: widget.tvName,
       sentLabel: _sentLabel,
       onSendToTv: _send,
+      onFavorite: _toggleFavorite,
       onBack: _back,
       detailTitle: _t(context, AppStringKey.exploreDetailTitle),
       sendLabel: CompanionExploreCopy.sendToTvLabel,
+      favoriteLabel: _t(context, AppStringKey.exploreFavorite),
+      favoritedLabel: _t(context, AppStringKey.exploreFavorited),
       noPlayerNote: _t(context, AppStringKey.exploreNoPlayerNote),
       backLabel: _t(context, AppStringKey.exploreBackToCatalog),
     );

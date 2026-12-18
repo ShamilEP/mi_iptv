@@ -13,6 +13,7 @@ abstract final class CompanionExploreFromCache {
             title: item.title,
             subtitle: 'Live',
             kind: CompanionExploreKind.live,
+            metadata: _metadata(item, fallbackType: 'Live'),
           ),
         )
         .toList(growable: false);
@@ -27,6 +28,7 @@ abstract final class CompanionExploreFromCache {
             title: item.title,
             subtitle: item.genres.isEmpty ? 'Movie' : item.genres.first,
             kind: CompanionExploreKind.movies,
+            metadata: _metadata(item, fallbackType: 'Movie'),
           ),
         )
         .toList(growable: false);
@@ -42,6 +44,11 @@ abstract final class CompanionExploreFromCache {
             title: item.title,
             subtitle: item.type == ContentType.vodSeries ? 'Series' : 'Featured',
             kind: CompanionExploreKind.featured,
+            metadata: _metadata(
+              item,
+              fallbackType:
+                  item.type == ContentType.vodSeries ? 'Series' : 'Movie',
+            ),
           ),
         )
         .toList();
@@ -54,6 +61,7 @@ abstract final class CompanionExploreFromCache {
             title: item.title,
             subtitle: 'Featured',
             kind: CompanionExploreKind.featured,
+            metadata: _metadata(item, fallbackType: 'Live'),
           ),
         )
         .toList(growable: false);
@@ -64,15 +72,29 @@ abstract final class CompanionExploreFromCache {
   }
 
   static CompanionExploreItem _favorite(FavoriteEntry entry) {
+    final typeLabel = switch (entry.contentType) {
+      ContentType.channel => 'Live',
+      ContentType.vodMovie => 'Movie',
+      ContentType.vodSeries => 'Series',
+    };
     return CompanionExploreItem(
       id: entry.contentId,
       title: entry.title,
-      subtitle: switch (entry.contentType) {
-        ContentType.channel => 'Live',
-        ContentType.vodMovie => 'Movie',
-        ContentType.vodSeries => 'Series',
-      },
+      subtitle: typeLabel,
       kind: CompanionExploreKind.favorites,
+      metadata: <String>[typeLabel],
+      isFavorite: true,
     );
+  }
+
+  static List<String> _metadata(
+    ContentItem item, {
+    required String fallbackType,
+  }) {
+    final chips = <String>[
+      ...item.genres,
+      fallbackType,
+    ];
+    return List<String>.unmodifiable(chips);
   }
 }

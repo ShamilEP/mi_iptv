@@ -23,6 +23,8 @@ const Map<AppStringKey, String> stringsEs = <AppStringKey, String>{
   AppStringKey.exploreNoPlayerNote: 'Este teléfono no reproduce vídeo.',
   AppStringKey.exploreBackToCatalog: 'Volver al catálogo',
   AppStringKey.exploreDetailTitle: 'Detalles del título',
+  AppStringKey.exploreFavorite: 'Favorito',
+  AppStringKey.exploreFavorited: 'En favoritos',
   AppStringKey.exploreOfflineCachedBanner:
       'Sin conexión. Mostrando catálogo, favoritos y estado de TV en caché.',
   AppStringKey.exploreSyncConflict:

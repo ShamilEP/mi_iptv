@@ -129,7 +129,10 @@ class _Rail extends StatelessWidget {
   }
 }
 
-/// Selected title detail with Send-to-TV CTA and no local player.
+/// Selected title detail with metadata, favorite, Send-to-TV, and no player.
+///
+/// CMP-042 / DSN-052 — companion is browse + send only; never mounts a video
+/// stage on the phone.
 class CompanionExploreDetail extends StatelessWidget {
   const CompanionExploreDetail({
     super.key,
@@ -137,9 +140,12 @@ class CompanionExploreDetail extends StatelessWidget {
     required this.tvName,
     required this.onSendToTv,
     required this.onBack,
+    this.onFavorite,
     this.sentLabel,
     this.detailTitle,
     this.sendLabel,
+    this.favoriteLabel,
+    this.favoritedLabel,
     this.noPlayerNote,
     this.backLabel,
   });
@@ -148,9 +154,12 @@ class CompanionExploreDetail extends StatelessWidget {
   final String tvName;
   final VoidCallback onSendToTv;
   final VoidCallback onBack;
+  final VoidCallback? onFavorite;
   final String? sentLabel;
   final String? detailTitle;
   final String? sendLabel;
+  final String? favoriteLabel;
+  final String? favoritedLabel;
   final String? noPlayerNote;
   final String? backLabel;
 
@@ -165,6 +174,15 @@ class CompanionExploreDetail extends StatelessWidget {
       CompanionExploreKind.favorites =>
         ContentCardKind.poster,
     };
+    final chips = <String>[
+      ...item.metadata,
+      if (item.durationLabel != null && item.durationLabel!.trim().isNotEmpty)
+        item.durationLabel!,
+    ];
+    final synopsis = item.synopsis?.trim();
+    final favoriteText = item.isFavorite
+        ? (favoritedLabel ?? CompanionExploreCopy.favoritedLabel)
+        : (favoriteLabel ?? CompanionExploreCopy.favoriteLabel);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,10 +192,16 @@ class CompanionExploreDetail extends StatelessWidget {
           style: textTheme.headlineMedium?.copyWith(color: brand.ink),
         ),
         const SizedBox(height: AppSpacing.md),
-        ContentCard(kind: kind, title: item.title, subtitle: item.subtitle),
+        ContentCard(
+          key: const ValueKey<String>('explore-detail-art'),
+          kind: kind,
+          title: item.title,
+          subtitle: item.subtitle,
+        ),
         const SizedBox(height: AppSpacing.md),
         Text(
           item.title,
+          key: const ValueKey<String>('explore-detail-title'),
           style: textTheme.titleLarge?.copyWith(color: brand.ink),
         ),
         const SizedBox(height: AppSpacing.xxs),
@@ -185,6 +209,26 @@ class CompanionExploreDetail extends StatelessWidget {
           item.subtitle,
           style: textTheme.bodyLarge?.copyWith(color: brand.muted),
         ),
+        if (chips.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            key: const ValueKey<String>('explore-detail-metadata'),
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final chip in chips)
+                _MetaChip(label: chip, brand: brand, textTheme: textTheme),
+            ],
+          ),
+        ],
+        if (synopsis != null && synopsis.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            synopsis,
+            key: const ValueKey<String>('explore-detail-synopsis'),
+            style: textTheme.bodyLarge?.copyWith(color: brand.muted),
+          ),
+        ],
         const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
@@ -211,10 +255,18 @@ class CompanionExploreDetail extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: MiButton(
+            key: const ValueKey<String>('explore-detail-send-to-tv'),
             label: sendLabel ?? CompanionExploreCopy.sendToTvLabel,
             emphasis: ControlEmphasis.sendToTv,
             onPressed: onSendToTv,
           ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        MiButton(
+          key: const ValueKey<String>('explore-detail-favorite'),
+          label: favoriteText,
+          emphasis: ControlEmphasis.secondary,
+          onPressed: onFavorite,
         ),
         if (sentLabel != null) ...[
           const SizedBox(height: AppSpacing.sm),
@@ -230,6 +282,40 @@ class CompanionExploreDetail extends StatelessWidget {
           onPressed: onBack,
         ),
       ],
+    );
+  }
+}
+
+class _MetaChip extends StatelessWidget {
+  const _MetaChip({
+    required this.label,
+    required this.brand,
+    required this.textTheme,
+  });
+
+  final String label;
+  final MiBrandColors brand;
+  final TextTheme textTheme;
+
+  @override
+  Widget build(BuildContext context) {
+    // Companion light: Ink on Cloud (DSN-002). Avoid dark panel fills here.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: brand.cloud,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        border: Border.all(color: brand.border),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xxs,
+        ),
+        child: Text(
+          label,
+          style: textTheme.labelLarge?.copyWith(color: brand.ink),
+        ),
+      ),
     );
   }
 }
