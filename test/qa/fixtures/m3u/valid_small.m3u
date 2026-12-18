@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="signal-news" tvg-name="Signal News" group-title="News",Signal News
+https://fixtures.mi-iptv.test/streams/hls/signal-news/index.m3u8
+#EXTINF:-1 tvg-id="ember-sports" tvg-name="Ember Sports" group-title="Sports",Ember Sports
+https://fixtures.mi-iptv.test/streams/hls/ember-sports/index.m3u8
+#EXTINF:-1 tvg-id="cloud-cinema" tvg-name="Cloud Cinema" group-title="Movies",Cloud Cinema
+https://fixtures.mi-iptv.test/streams/dash/cloud-cinema/manifest.mpd

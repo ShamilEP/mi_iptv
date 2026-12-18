@@ -1,0 +1,3 @@
+#EXTM3U
+https://fixtures.mi-iptv.test/streams/hls/orphan-url/index.m3u8
+#EXTINF:-1,Broken Without Url

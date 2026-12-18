@@ -1,0 +1,53 @@
+{
+  "host": "https://fixtures.mi-iptv.test",
+  "profiles": [
+    {
+      "id": "hls_stable",
+      "protocol": "hls",
+      "stability": "stable",
+      "uri": "https://fixtures.mi-iptv.test/streams/hls/signal-news/index.m3u8",
+      "notes": "Happy-path live HLS"
+    },
+    {
+      "id": "dash_stable",
+      "protocol": "dash",
+      "stability": "stable",
+      "uri": "https://fixtures.mi-iptv.test/streams/dash/cloud-cinema/manifest.mpd",
+      "notes": "Happy-path VOD DASH"
+    },
+    {
+      "id": "ts_stable",
+      "protocol": "ts",
+      "stability": "stable",
+      "uri": "https://fixtures.mi-iptv.test/streams/ts/ember-sports/live.ts",
+      "notes": "Progressive MPEG-TS"
+    },
+    {
+      "id": "hls_unstable",
+      "protocol": "hls",
+      "stability": "unstable",
+      "uri": "https://fixtures.mi-iptv.test/streams/hls/unstable/index.m3u8",
+      "simulatedDropRate": 0.35,
+      "simulatedLatencyMs": 2500,
+      "notes": "Intermittent stalls / segment gaps for retry UX"
+    },
+    {
+      "id": "dash_unstable",
+      "protocol": "dash",
+      "stability": "unstable",
+      "uri": "https://fixtures.mi-iptv.test/streams/dash/unstable/manifest.mpd",
+      "simulatedDropRate": 0.25,
+      "simulatedLatencyMs": 3000,
+      "notes": "Manifest refresh failures for player recovery"
+    },
+    {
+      "id": "ts_unstable",
+      "protocol": "ts",
+      "stability": "unstable",
+      "uri": "https://fixtures.mi-iptv.test/streams/ts/unstable/live.ts",
+      "simulatedDropRate": 0.4,
+      "simulatedLatencyMs": 4000,
+      "notes": "Burst packet loss for TS path"
+    }
+  ]
+}

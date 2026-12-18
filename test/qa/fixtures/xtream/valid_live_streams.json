@@ -1,0 +1,28 @@
+[
+  {
+    "num": 1,
+    "name": "Signal News",
+    "stream_type": "live",
+    "stream_id": 1001,
+    "stream_icon": "https://fixtures.mi-iptv.test/art/signal-news.png",
+    "epg_channel_id": "signal-news",
+    "category_id": "1",
+    "custom_sid": "",
+    "tv_archive": 0,
+    "direct_source": "",
+    "tv_archive_duration": 0
+  },
+  {
+    "num": 2,
+    "name": "Ember Sports",
+    "stream_type": "live",
+    "stream_id": 1002,
+    "stream_icon": "https://fixtures.mi-iptv.test/art/ember-sports.png",
+    "epg_channel_id": "ember-sports",
+    "category_id": "2",
+    "custom_sid": "",
+    "tv_archive": 0,
+    "direct_source": "",
+    "tv_archive_duration": 0
+  }
+]

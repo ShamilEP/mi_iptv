@@ -1,0 +1,7 @@
+{
+  "id": "m3u-slow-fetch",
+  "scenario": "slow",
+  "playlistPath": "valid_small.m3u",
+  "simulatedLatencyMs": 5000,
+  "notes": "Mock HTTP should delay body delivery by simulatedLatencyMs; CI tests may assert metadata only."
+}
