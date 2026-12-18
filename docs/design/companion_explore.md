@@ -15,6 +15,6 @@ Executable UI: [`CompanionExplorePage`](../../lib/features/catalog/presentation/
 
 ## Notes
 
-- Design shell: Send-to-TV and favorite callbacks are presentation-local until devices / sync wiring lands.
-- Button fill uses `brand.live` (companionLive on light) with Cloud label text for contrast.
+- Send-to-TV (CMP-043): Explore home uses `CompanionSendToTvBinder` → `POST …/send-to-tv`. Multi-TV accounts get a picker; feedback covers delivered, queued (TV offline), companion offline, and errors.
 - Favorite uses secondary emphasis; label flips Favorite ↔ Favorited (CMP-042).
+- Button fill uses `brand.live` (companionLive on light) with Cloud label text for contrast.

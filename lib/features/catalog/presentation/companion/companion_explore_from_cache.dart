@@ -14,6 +14,7 @@ abstract final class CompanionExploreFromCache {
             subtitle: 'Live',
             kind: CompanionExploreKind.live,
             metadata: _metadata(item, fallbackType: 'Live'),
+            sourceId: _sourceId(item),
           ),
         )
         .toList(growable: false);
@@ -29,6 +30,7 @@ abstract final class CompanionExploreFromCache {
             subtitle: item.genres.isEmpty ? 'Movie' : item.genres.first,
             kind: CompanionExploreKind.movies,
             metadata: _metadata(item, fallbackType: 'Movie'),
+            sourceId: _sourceId(item),
           ),
         )
         .toList(growable: false);
@@ -49,6 +51,7 @@ abstract final class CompanionExploreFromCache {
               fallbackType:
                   item.type == ContentType.vodSeries ? 'Series' : 'Movie',
             ),
+            sourceId: _sourceId(item),
           ),
         )
         .toList();
@@ -62,6 +65,7 @@ abstract final class CompanionExploreFromCache {
             subtitle: 'Featured',
             kind: CompanionExploreKind.featured,
             metadata: _metadata(item, fallbackType: 'Live'),
+            sourceId: _sourceId(item),
           ),
         )
         .toList(growable: false);
@@ -85,6 +89,13 @@ abstract final class CompanionExploreFromCache {
       metadata: <String>[typeLabel],
       isFavorite: true,
     );
+  }
+
+  static String _sourceId(ContentItem item) {
+    if (item.sources.isEmpty) {
+      return CompanionExploreItem.demoProprietarySourceId;
+    }
+    return item.sources.first.sourceId;
   }
 
   static List<String> _metadata(

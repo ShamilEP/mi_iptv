@@ -37,7 +37,7 @@ class CompanionExploreConnectivityBinder extends StatefulWidget {
   final ConnectivityMonitor? connectivity;
   final CompanionLocalCache? localCache;
   final String? initialItemId;
-  final ValueChanged<CompanionExploreItem>? onSendToTv;
+  final Future<String?> Function(CompanionExploreItem item)? onSendToTv;
   final ValueChanged<CompanionExploreItem>? onFavoriteChanged;
   final VoidCallback? onRetry;
   final VoidCallback? onResolveConflict;

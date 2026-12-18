@@ -1,3 +1,41 @@
+/// Wire DTO for OpenAPI `SendToTvResponse` (CMP-043 / BE-080).
+final class SendToTvResponseDto {
+  const SendToTvResponseDto({
+    required this.commandId,
+    required this.status,
+    required this.expiresAt,
+  });
+
+  final String commandId;
+  final String status;
+  final DateTime expiresAt;
+
+  static SendToTvResponseDto? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final commandId = raw['commandId']?.toString();
+    final status = raw['status']?.toString();
+    final expiresRaw = raw['expiresAt']?.toString();
+    if (commandId == null ||
+        commandId.isEmpty ||
+        status == null ||
+        status.isEmpty ||
+        expiresRaw == null ||
+        expiresRaw.isEmpty) {
+      return null;
+    }
+    final expiresAt = DateTime.tryParse(expiresRaw);
+    if (expiresAt == null) return null;
+    if (status != 'queued' && status != 'delivered') return null;
+    return SendToTvResponseDto(
+      commandId: commandId,
+      status: status,
+      expiresAt: expiresAt.toUtc(),
+    );
+  }
+
+  bool get isQueued => status == 'queued';
+}
+
 /// Wire DTO for OpenAPI `DevicePublic` (list/rename responses).
 final class DevicePublicDto {
   const DevicePublicDto({

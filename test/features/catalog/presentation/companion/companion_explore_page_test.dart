@@ -61,7 +61,12 @@ void main() {
     CompanionExploreItem? sent;
     await pump(
       tester,
-      page: CompanionExplorePage(onSendToTv: (item) => sent = item),
+      page: CompanionExplorePage(
+        onSendToTv: (item) async {
+          sent = item;
+          return '${CompanionExploreCopy.sentPrefix} ${item.title}';
+        },
+      ),
     );
 
     await tester.tap(find.byKey(const ValueKey('explore-featured-1')));

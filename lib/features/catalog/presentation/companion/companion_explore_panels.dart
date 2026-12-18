@@ -5,6 +5,7 @@ import '../../../../core/widgets/content_card.dart';
 import '../../../../core/widgets/control_chrome.dart';
 import '../../../../core/widgets/mi_button.dart';
 import '../../../../core/widgets/mi_icon.dart';
+import '../../../../core/widgets/ui_state.dart';
 import 'companion_explore_copy.dart';
 import 'companion_explore_item.dart';
 
@@ -142,6 +143,7 @@ class CompanionExploreDetail extends StatelessWidget {
     required this.onBack,
     this.onFavorite,
     this.sentLabel,
+    this.sending = false,
     this.detailTitle,
     this.sendLabel,
     this.favoriteLabel,
@@ -156,6 +158,7 @@ class CompanionExploreDetail extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback? onFavorite;
   final String? sentLabel;
+  final bool sending;
   final String? detailTitle;
   final String? sendLabel;
   final String? favoriteLabel;
@@ -258,7 +261,8 @@ class CompanionExploreDetail extends StatelessWidget {
             key: const ValueKey<String>('explore-detail-send-to-tv'),
             label: sendLabel ?? CompanionExploreCopy.sendToTvLabel,
             emphasis: ControlEmphasis.sendToTv,
-            onPressed: onSendToTv,
+            state: sending ? UiState.disabled : UiState.defaults,
+            onPressed: sending ? null : onSendToTv,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),

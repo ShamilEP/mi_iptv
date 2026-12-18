@@ -29,6 +29,15 @@ const Map<AppStringKey, String> stringsFr = <AppStringKey, String>{
       'Hors ligne. Affichage du catalogue, des favoris et de l’état TV en cache.',
   AppStringKey.exploreSyncConflict:
       'Les favoris diffèrent sur un autre appareil. Résolvez avant d’envoyer à la TV.',
+  AppStringKey.exploreSendDelivered: 'Lecture sur {tv}',
+  AppStringKey.exploreSendQueued: 'TV hors ligne — en file pour {tv}',
+  AppStringKey.exploreSendOffline:
+      'Hors ligne. Connectez-vous pour envoyer à la TV.',
+  AppStringKey.exploreSendError: 'Envoi à la TV impossible. Réessayez.',
+  AppStringKey.exploreSendNoTv: 'Aucune TV liée. Appariez d’abord une TV.',
+  AppStringKey.exploreSendPickTvTitle: 'Choisir une TV',
+  AppStringKey.exploreSendPickTvBody:
+      'Plusieurs TV sont liées. Choisissez où lire.',
   AppStringKey.remoteTitle: 'Télécommande',
   AppStringKey.remoteReady: 'Prêt',
   AppStringKey.languageTitle: 'Langue',
