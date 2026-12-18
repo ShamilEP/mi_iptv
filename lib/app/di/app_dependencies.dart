@@ -17,8 +17,12 @@ import '../../core/persistence/memory_local_media_store.dart';
 import '../../core/storage/memory_secure_storage.dart';
 import '../../core/storage/secure_storage.dart';
 import '../../features/auth/data/network/session_token_refresher.dart';
+import '../../features/auth/data/repositories/api_auth_repository.dart';
 import '../../features/auth/data/repositories/secure_session_token_store.dart';
+import '../../features/auth/domain/repositories/auth_repository.dart';
 import '../../features/auth/domain/repositories/session_token_store.dart';
+import '../../features/auth/domain/usecases/login_account.dart';
+import '../../features/auth/domain/usecases/register_account.dart';
 import '../../features/catalog/data/repositories/in_memory_catalog_repository.dart';
 import '../../features/catalog/domain/repositories/catalog_repository.dart';
 import '../../features/catalog/domain/services/companion_local_cache.dart';
@@ -57,7 +61,7 @@ import '../client_kind.dart';
 
 /// Manual composition root (CMP-002 / TV-002 / TV-005 / CMP-004 / CMP-005 /
 /// CMP-006 / CMP-008 / CMP-030 / CMP-031 / CMP-033 / TV-007 / TV-008 / TV-009 / TV-010 / TV-011 /
-/// TV-012 / TV-050 / TV-052 / TV-054).
+/// TV-012 / TV-021 / TV-050 / TV-052 / TV-054).
 ///
 /// TV and Companion mount the **same** shared domain graph; only [clientKind]
 /// (and later surface adapters) differ. No third-party DI until approved.
@@ -92,6 +96,9 @@ final class AppDependencies {
     SyncRepository? syncRepository,
     SecureStorage? secureStorage,
     SessionTokenStore? sessionTokenStore,
+    AuthRepository? authRepository,
+    RegisterAccount? registerAccount,
+    LoginAccount? loginAccount,
     PairingSecureStore? pairingSecureStore,
     SourceCredentialStore? sourceCredentialStore,
     LocalMediaStore? localMediaStore,
@@ -161,6 +168,14 @@ final class AppDependencies {
     final devices = devicesRepository ?? ApiDevicesRepository(resolvedApi);
     final selfDevice =
         selfDeviceIdStore ?? LocalSelfDeviceIdStore(mediaStore);
+    final auth =
+        authRepository ??
+        ApiAuthRepository(api: resolvedApi, selfDeviceIdStore: selfDevice);
+    final register =
+        registerAccount ??
+        RegisterAccount(auth: auth, sessionTokenStore: tokens);
+    final login =
+        loginAccount ?? LoginAccount(auth: auth, sessionTokenStore: tokens);
     final syncRemote = syncRemoteGateway ?? ApiSyncRemoteGateway(resolvedApi);
     final syncEngine =
         offlineSyncEngine ??
@@ -181,6 +196,9 @@ final class AppDependencies {
       offlineSyncEngine: syncEngine,
       secureStorage: storage,
       sessionTokenStore: tokens,
+      authRepository: auth,
+      registerAccount: register,
+      loginAccount: login,
       pairingSecureStore: pairingSecureStore ?? SecurePairingStore(storage),
       sourceCredentialStore:
           sourceCredentialStore ?? SecureSourceCredentialStore(storage),
@@ -250,6 +268,9 @@ final class AppDependencies {
     required this.offlineSyncEngine,
     required this.secureStorage,
     required this.sessionTokenStore,
+    required this.authRepository,
+    required this.registerAccount,
+    required this.loginAccount,
     required this.pairingSecureStore,
     required this.sourceCredentialStore,
     required this.localMediaStore,
@@ -287,6 +308,9 @@ final class AppDependencies {
   final OfflineSyncEngine offlineSyncEngine;
   final SecureStorage secureStorage;
   final SessionTokenStore sessionTokenStore;
+  final AuthRepository authRepository;
+  final RegisterAccount registerAccount;
+  final LoginAccount loginAccount;
   final PairingSecureStore pairingSecureStore;
   final SourceCredentialStore sourceCredentialStore;
   final LocalMediaStore localMediaStore;

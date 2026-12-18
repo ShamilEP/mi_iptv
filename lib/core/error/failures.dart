@@ -9,7 +9,22 @@ final class NetworkFailure extends Failure {
 }
 
 final class AuthFailure extends Failure {
-  const AuthFailure([super.message = 'Authentication failed']);
+  const AuthFailure([
+    super.message = 'Authentication failed',
+    this.kind = AuthFailureKind.unknown,
+  ]);
+
+  /// Coarse taxonomy for TV-021 register / login UI branching.
+  final AuthFailureKind kind;
+}
+
+enum AuthFailureKind {
+  unknown,
+  validation,
+  emailConflict,
+  invalidCredentials,
+  rateLimited,
+  network,
 }
 
 final class SyncFailure extends Failure {

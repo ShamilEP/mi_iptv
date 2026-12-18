@@ -1,12 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mi_iptv/core/error/failures.dart';
 import 'package:mi_iptv/core/theme/theme.dart';
 import 'package:mi_iptv/core/widgets/type_from_phone_hint.dart';
+import 'package:mi_iptv/features/auth/domain/entities/session_tokens.dart';
+import 'package:mi_iptv/features/auth/domain/repositories/auth_repository.dart';
+import 'package:mi_iptv/features/auth/domain/repositories/session_token_store.dart';
+import 'package:mi_iptv/features/auth/domain/usecases/login_account.dart';
+import 'package:mi_iptv/features/auth/domain/usecases/register_account.dart';
 import 'package:mi_iptv/features/auth/presentation/tv/tv_onboarding_auth_page.dart';
 import 'package:mi_iptv/features/auth/presentation/tv/tv_onboarding_auth_step.dart';
 
+final class _ScriptedAuthRepository implements AuthRepository {
+  _ScriptedAuthRepository({this.registerFailure, this.loginFailure});
+
+  AuthFailure? registerFailure;
+  AuthFailure? loginFailure;
+  int registerCalls = 0;
+  int loginCalls = 0;
+
+  @override
+  Future<SessionTokens> register({
+    required String email,
+    required String password,
+  }) async {
+    registerCalls += 1;
+    final failure = registerFailure;
+    if (failure != null) throw failure;
+    return const SessionTokens(accessToken: 'a', refreshToken: 'r');
+  }
+
+  @override
+  Future<SessionTokens> login({
+    required String email,
+    required String password,
+  }) async {
+    loginCalls += 1;
+    final failure = loginFailure;
+    if (failure != null) throw failure;
+    return const SessionTokens(accessToken: 'a2', refreshToken: 'r2');
+  }
+}
+
+final class _MemorySessionStore implements SessionTokenStore {
+  SessionTokens? saved;
+
+  @override
+  Future<void> save(SessionTokens tokens) async => saved = tokens;
+
+  @override
+  Future<SessionTokens?> read() async => saved;
+
+  @override
+  Future<void> clear() async => saved = null;
+}
+
 void main() {
-  Future<void> pump(WidgetTester tester, {TvOnboardingAuthStep? step}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    TvOnboardingAuthStep? step,
+    RegisterAccount? registerAccount,
+    LoginAccount? loginAccount,
+  }) async {
     await tester.binding.setSurfaceSize(const Size(1920, 1080));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -14,9 +69,46 @@ void main() {
         theme: AppTheme.tvDark(),
         home: TvOnboardingAuthPage(
           initialStep: step ?? TvOnboardingAuthStep.registerLogin,
+          registerAccount: registerAccount,
+          loginAccount: loginAccount,
         ),
       ),
     );
+  }
+
+  (RegisterAccount, LoginAccount, _ScriptedAuthRepository, _MemorySessionStore)
+      wiredUseCases({
+    AuthFailure? registerFailure,
+    AuthFailure? loginFailure,
+  }) {
+    final auth = _ScriptedAuthRepository(
+      registerFailure: registerFailure,
+      loginFailure: loginFailure,
+    );
+    final store = _MemorySessionStore();
+    return (
+      RegisterAccount(auth: auth, sessionTokenStore: store),
+      LoginAccount(auth: auth, sessionTokenStore: store),
+      auth,
+      store,
+    );
+  }
+
+  Future<void> fillValidCredentials(WidgetTester tester) async {
+    // Email field is active first — type via OSK keys where possible, then
+    // set controllers through the fields for speed / reliability.
+    final fields = find.byType(TextField);
+    expect(fields, findsOneWidget);
+    await tester.enterText(fields, 'user@example.com');
+    await tester.pump();
+
+    await tester.tap(find.text(TvOnboardingAuthCopy.editPasswordLabel));
+    await tester.pumpAndSettle();
+
+    final passwordField = find.byType(TextField);
+    expect(passwordField, findsOneWidget);
+    await tester.enterText(passwordField, 'Secret1!');
+    await tester.pump();
   }
 
   test('DSN-031 step copy locks DoD titles', () {
@@ -52,6 +144,85 @@ void main() {
     expect(find.text(TvOnboardingAuthCopy.loginLabel), findsOneWidget);
     expect(find.text(TvOnboardingAuthCopy.registerLabel), findsOneWidget);
     expect(find.text(TvOnboardingAuthCopy.continueLaterLabel), findsOneWidget);
+  });
+
+  testWidgets('password field is masked', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text(TvOnboardingAuthCopy.editPasswordLabel));
+    await tester.pumpAndSettle();
+
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.obscureText, isTrue);
+  });
+
+  testWidgets('empty submit shows validation and skips repository', (
+    tester,
+  ) async {
+    final wired = wiredUseCases();
+    await pump(
+      tester,
+      registerAccount: wired.$1,
+      loginAccount: wired.$2,
+    );
+
+    await tester.tap(find.text(TvOnboardingAuthCopy.registerLabel));
+    await tester.pumpAndSettle();
+
+    expect(find.text(TvOnboardingAuthCopy.emptyFieldsMessage), findsOneWidget);
+    expect(wired.$3.registerCalls, 0);
+    expect(find.text('Preferences'), findsNothing);
+  });
+
+  testWidgets('register success advances to Preferences', (tester) async {
+    final wired = wiredUseCases();
+    await pump(
+      tester,
+      registerAccount: wired.$1,
+      loginAccount: wired.$2,
+    );
+    await fillValidCredentials(tester);
+
+    await tester.tap(find.text(TvOnboardingAuthCopy.registerLabel));
+    await tester.pumpAndSettle();
+
+    expect(wired.$3.registerCalls, 1);
+    expect(wired.$4.saved?.accessToken, 'a');
+    expect(find.text('Preferences'), findsOneWidget);
+  });
+
+  testWidgets('email conflict offers login and second submit logs in', (
+    tester,
+  ) async {
+    final auth = _ScriptedAuthRepository(
+      registerFailure: const AuthFailure(
+        TvOnboardingAuthCopy.emailConflictMessage,
+        AuthFailureKind.emailConflict,
+      ),
+    );
+    final store = _MemorySessionStore();
+    final register = RegisterAccount(auth: auth, sessionTokenStore: store);
+    final login = LoginAccount(auth: auth, sessionTokenStore: store);
+
+    await pump(tester, registerAccount: register, loginAccount: login);
+    await fillValidCredentials(tester);
+
+    await tester.tap(find.text(TvOnboardingAuthCopy.registerLabel));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(TvOnboardingAuthCopy.emailConflictMessage),
+      findsOneWidget,
+    );
+    expect(auth.registerCalls, 1);
+    expect(auth.loginCalls, 0);
+    expect(find.text('Preferences'), findsNothing);
+
+    await tester.tap(find.text(TvOnboardingAuthCopy.loginLabel));
+    await tester.pumpAndSettle();
+
+    expect(auth.loginCalls, 1);
+    expect(store.saved?.accessToken, 'a2');
+    expect(find.text('Preferences'), findsOneWidget);
   });
 
   testWidgets('Continue later navigates to continue-later step', (tester) async {

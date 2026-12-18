@@ -103,6 +103,51 @@ void main() {
     expect(find.text('p'), findsWidgets); // key label still visible
   });
 
+  testWidgets('email layout exposes digits and @', (tester) async {
+    final key = GlobalKey<TvOnScreenKeyboardState>();
+    await pumpOsk(
+      tester,
+      child: TvOnScreenKeyboard(
+        key: key,
+        layout: TvOskLayout.email,
+        fieldLabel: 'Email',
+        showTypeFromPhoneHint: false,
+      ),
+    );
+
+    expect(find.text('@'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+
+    await tester.tap(find.text('a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('@'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    expect(key.currentState!.text, 'a@1');
+  });
+
+  testWidgets('password layout exposes specials without case folding', (
+    tester,
+  ) async {
+    final key = GlobalKey<TvOnScreenKeyboardState>();
+    await pumpOsk(
+      tester,
+      child: TvOnScreenKeyboard(
+        key: key,
+        layout: TvOskLayout.password,
+        obscureText: true,
+        fieldLabel: 'Password',
+        showTypeFromPhoneHint: false,
+      ),
+    );
+
+    expect(find.text('!'), findsOneWidget);
+    key.currentState!.insertCharacter('!');
+    await tester.pump();
+    expect(key.currentState!.text, '!');
+  });
+
   testWidgets('backspace and space actions update buffer', (tester) async {
     final key = GlobalKey<TvOnScreenKeyboardState>();
     await pumpOsk(

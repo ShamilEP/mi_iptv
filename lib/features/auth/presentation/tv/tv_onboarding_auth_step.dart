@@ -47,7 +47,25 @@ abstract final class TvOnboardingAuthCopy {
   static const String retryLabel = 'Retry';
   static const String emailLabel = 'Email';
   static const String passwordLabel = 'Password';
+  static const String editEmailLabel = 'Edit email';
+  static const String editPasswordLabel = 'Edit password';
   static const String sourceUrlLabel = 'Source URL';
   static const String validationOkTitle = 'Source validated';
   static const String validationFailTitle = 'Validation failed';
+
+  /// TV-021 form / API feedback (not step titles).
+  static const String emailConflictMessage =
+      'This email is already registered. Log in instead.';
+  static const String emptyFieldsMessage = 'Enter email and password.';
+  static const String invalidEmailMessage = 'Enter a valid email address.';
+  static const String weakPasswordMessage =
+      'Password needs 8+ characters, a number, and a special character.';
+  static const String invalidCredentialsMessage =
+      'Email or password is incorrect.';
+  static const String rateLimitedMessage =
+      'Too many attempts. Wait a moment and try again.';
+  static const String networkErrorMessage =
+      'Could not reach the server. Try again.';
+  static const String authUnavailableMessage =
+      'Sign-in is unavailable right now.';
 }

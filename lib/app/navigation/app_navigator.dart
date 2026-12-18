@@ -46,11 +46,18 @@ abstract final class AppNavigator {
       case AppRoutes.tvOnboarding:
         return MaterialPageRoute<void>(
           settings: settings,
-          builder: (context) => TvOnboardingAuthPage(
-            onContinueLater: () {
-              Navigator.of(context).pushReplacementNamed(AppRoutes.home);
-            },
-          ),
+          builder: (context) {
+            final deps = AppDependencies.isMounted
+                ? AppDependencies.instance
+                : null;
+            return TvOnboardingAuthPage(
+              registerAccount: deps?.registerAccount,
+              loginAccount: deps?.loginAccount,
+              onContinueLater: () {
+                Navigator.of(context).pushReplacementNamed(AppRoutes.home);
+              },
+            );
+          },
         );
       case AppRoutes.companionRemote:
         return MaterialPageRoute<void>(

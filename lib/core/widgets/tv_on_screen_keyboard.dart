@@ -5,6 +5,18 @@ import 'mi_text_field.dart';
 import 'tv_osk_key.dart';
 import 'type_from_phone_hint.dart';
 
+/// Character set for [TvOnScreenKeyboard] (DSN-014 / TV-021).
+enum TvOskLayout {
+  /// Letters only — search and generic text.
+  letters,
+
+  /// Letters plus digits and email punctuation (`@ . - _`).
+  email,
+
+  /// Letters plus digits and password specials.
+  password,
+}
+
 /// TV on-screen keyboard with letter focus model, Companion shortcut, and
 /// optional masked password entry (DSN-014 / SRS §11).
 class TvOnScreenKeyboard extends StatefulWidget {
@@ -18,6 +30,7 @@ class TvOnScreenKeyboard extends StatefulWidget {
     this.fieldLabel,
     this.hint,
     this.showTypeFromPhoneHint = true,
+    this.layout = TvOskLayout.letters,
   });
 
   final TextEditingController? controller;
@@ -31,6 +44,7 @@ class TvOnScreenKeyboard extends StatefulWidget {
   final String? fieldLabel;
   final String? hint;
   final bool showTypeFromPhoneHint;
+  final TvOskLayout layout;
 
   /// Default letter rows (uppercase) — focus travels left/right then down.
   static const List<String> letterRows = <String>[
@@ -38,6 +52,10 @@ class TvOnScreenKeyboard extends StatefulWidget {
     'KLMNOPQRST',
     'UVWXYZ',
   ];
+
+  static const String digitRow = '0123456789';
+  static const String emailSymbolRow = '@.-_';
+  static const String passwordSymbolRow = r'!@#$%&*';
 
   @override
   State<TvOnScreenKeyboard> createState() => TvOnScreenKeyboardState();
@@ -73,13 +91,20 @@ class TvOnScreenKeyboardState extends State<TvOnScreenKeyboard> {
   }
 
   void insertCharacter(String raw) {
-    final char = _shift ? raw.toUpperCase() : raw.toLowerCase();
+    final char = _cased(raw);
     final next = MiTextField.sanitize(_controller.text + char);
     _controller.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: next.length),
     );
     _emit();
+  }
+
+  String _cased(String raw) {
+    if (raw.length == 1 && RegExp(r'[A-Za-z]').hasMatch(raw)) {
+      return _shift ? raw.toUpperCase() : raw.toLowerCase();
+    }
+    return raw;
   }
 
   void backspace() {
@@ -97,9 +122,27 @@ class TvOnScreenKeyboardState extends State<TvOnScreenKeyboard> {
 
   void toggleShift() => setState(() => _shift = !_shift);
 
+  List<String> get _extraRows {
+    switch (widget.layout) {
+      case TvOskLayout.letters:
+        return const <String>[];
+      case TvOskLayout.email:
+        return const <String>[
+          TvOnScreenKeyboard.digitRow,
+          TvOnScreenKeyboard.emailSymbolRow,
+        ];
+      case TvOskLayout.password:
+        return const <String>[
+          TvOnScreenKeyboard.digitRow,
+          TvOnScreenKeyboard.passwordSymbolRow,
+        ];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final brand = context.brandColors;
+    final extra = _extraRows;
 
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(),
@@ -136,6 +179,14 @@ class TvOnScreenKeyboardState extends State<TvOnScreenKeyboard> {
               shift: _shift,
               rowIndex: rowIndex,
               onLetter: insertCharacter,
+            ),
+          ],
+          for (var i = 0; i < extra.length; i++) ...[
+            const SizedBox(height: AppSpacing.xs),
+            _SymbolRow(
+              symbols: extra[i],
+              rowIndex: TvOnScreenKeyboard.letterRows.length + i,
+              onSymbol: insertCharacter,
             ),
           ],
           const SizedBox(height: AppSpacing.sm),
@@ -229,6 +280,37 @@ class _LetterRow extends StatelessWidget {
               label: shift ? letters[i] : letters[i].toLowerCase(),
               autofocus: rowIndex == 0 && i == 0,
               onPressed: () => onLetter(letters[i]),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SymbolRow extends StatelessWidget {
+  const _SymbolRow({
+    required this.symbols,
+    required this.rowIndex,
+    required this.onSymbol,
+  });
+
+  final String symbols;
+  final int rowIndex;
+  final ValueChanged<String> onSymbol;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < symbols.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.xxs),
+          FocusTraversalOrder(
+            order: NumericFocusOrder((rowIndex * 20 + i).toDouble()),
+            child: TvOskKey(
+              label: symbols[i],
+              onPressed: () => onSymbol(symbols[i]),
             ),
           ),
         ],

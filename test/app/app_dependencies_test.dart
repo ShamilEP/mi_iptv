@@ -55,6 +55,9 @@ void main() {
       expect(tv.offlineSyncEngine, isA<OfflineSyncEngine>());
       expect(tv.secureStorage, isNotNull);
       expect(tv.sessionTokenStore, isNotNull);
+      expect(tv.authRepository, isNotNull);
+      expect(tv.registerAccount, isNotNull);
+      expect(tv.loginAccount, isNotNull);
       expect(tv.pairingSecureStore, isNotNull);
       expect(tv.sourceCredentialStore, isNotNull);
       expect(tv.localMediaStore, isA<MemoryLocalMediaStore>());
