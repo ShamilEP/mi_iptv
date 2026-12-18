@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/theme.dart';
-import '../../../../core/widgets/control_chrome.dart';
 import '../../../../core/widgets/mi_button.dart';
 import '../../../../core/widgets/mi_text_field.dart';
 import '../../../../core/widgets/status_pattern.dart';
 import '../../../../core/widgets/status_pattern_copy.dart';
 import '../../../../core/widgets/tv_on_screen_keyboard.dart';
+import '../../domain/usecases/login_account.dart';
+import '../../domain/usecases/register_account.dart';
 import 'tv_onboarding_auth_step.dart';
+import 'tv_register_login_panel.dart';
 
 /// Step bodies for [TvOnboardingAuthPage] (DSN-031).
 class TvOnboardingAuthPanels extends StatelessWidget {
@@ -19,6 +21,8 @@ class TvOnboardingAuthPanels extends StatelessWidget {
     required this.onValidated,
     required this.onRetrySource,
     required this.onBackToLogin,
+    this.registerAccount,
+    this.loginAccount,
   });
 
   final TvOnboardingAuthStep step;
@@ -27,12 +31,18 @@ class TvOnboardingAuthPanels extends StatelessWidget {
   final void Function({required bool ok}) onValidated;
   final VoidCallback onRetrySource;
   final VoidCallback onBackToLogin;
+  final RegisterAccount? registerAccount;
+  final LoginAccount? loginAccount;
 
   @override
   Widget build(BuildContext context) {
     switch (step) {
       case TvOnboardingAuthStep.registerLogin:
-        return const _RegisterLoginPanel();
+        return TvRegisterLoginPanel(
+          registerAccount: registerAccount,
+          loginAccount: loginAccount,
+          onAuthenticated: onContinue,
+        );
       case TvOnboardingAuthStep.preferences:
         return _PreferencesPanel(onContinue: onContinue);
       case TvOnboardingAuthStep.addSource:
@@ -46,66 +56,6 @@ class TvOnboardingAuthPanels extends StatelessWidget {
       case TvOnboardingAuthStep.continueLater:
         return _ContinueLaterPanel(onBackToLogin: onBackToLogin);
     }
-  }
-}
-
-class _RegisterLoginPanel extends StatefulWidget {
-  const _RegisterLoginPanel();
-
-  @override
-  State<_RegisterLoginPanel> createState() => _RegisterLoginPanelState();
-}
-
-class _RegisterLoginPanelState extends State<_RegisterLoginPanel> {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  bool _passwordMode = false;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TvOnScreenKeyboard(
-          key: ValueKey<bool>(_passwordMode),
-          controller: _passwordMode ? _password : _email,
-          fieldLabel: _passwordMode
-              ? TvOnboardingAuthCopy.passwordLabel
-              : TvOnboardingAuthCopy.emailLabel,
-          hint: _passwordMode ? null : 'you@example.com',
-          obscureText: _passwordMode,
-          showTypeFromPhoneHint: true,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Wrap(
-          spacing: AppSpacing.md,
-          runSpacing: AppSpacing.sm,
-          children: [
-            MiButton(
-              label: _passwordMode ? 'Edit email' : 'Edit password',
-              emphasis: ControlEmphasis.secondary,
-              onPressed: () => setState(() => _passwordMode = !_passwordMode),
-            ),
-            MiButton(
-              label: TvOnboardingAuthCopy.loginLabel,
-              onPressed: () {},
-            ),
-            MiButton(
-              label: TvOnboardingAuthCopy.registerLabel,
-              emphasis: ControlEmphasis.secondary,
-              onPressed: () {},
-            ),
-          ],
-        ),
-      ],
-    );
   }
 }
 
